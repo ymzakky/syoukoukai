@@ -3,3 +3,10 @@ _プロジェクトナレッジ.md
 受領資料/
 受領資料.code-workspace
 受領資料20260625/
+
+# ツールの仮想環境・生成物・動作確認用データ
+tools/face-picker/.venv/
+tools/face-picker/dist_portable/
+tools/face-picker/sample_data/
+tools/store-sorter/.venv/
+tools/store-sorter/sample_data/
