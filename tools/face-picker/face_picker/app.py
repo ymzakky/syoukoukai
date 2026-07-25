@@ -82,6 +82,13 @@ class FacePickerApp(tk.Tk):
             variable=self.rescan_done_var,
         ).pack(side="left", padx=(12, 0))
 
+        self.crop_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            toolbar,
+            text="顔を中央にトリミング（縦4cm×横3cm）",
+            variable=self.crop_var,
+        ).pack(side="left", padx=(12, 0))
+
         self.analyze_btn = ttk.Button(
             toolbar, text="自動検出を開始", command=self.analyze, state="disabled"
         )
@@ -281,11 +288,19 @@ class FacePickerApp(tk.Tk):
             messagebox.showinfo("確認", "リネーム対象がありません。")
             return
 
+        crop = bool(self.crop_var.get())
+        detail = (
+            "「顔写真」にリネームし、顔が中央に来るよう\n"
+            "縦 4cm × 横 3cm（3:4）にトリミングします。"
+            if crop
+            else "「顔写真」にリネームします。"
+        )
         if not messagebox.askyesno(
             "確認",
-            f"{len(plans)} 件の写真を「顔写真」にリネームします。\n"
+            f"{len(plans)} 件の写真を\n{detail}\n\n"
             "よろしいですか？\n\n"
-            "（実行後は「元に戻す」で取り消せます）",
+            "（実行後は「元に戻す」で取り消せます。\n"
+            "　トリミング前の写真も元に戻ります）",
         ):
             return
 
@@ -302,7 +317,11 @@ class FacePickerApp(tk.Tk):
                     self._queue.put(("status", message))
 
                 summary = rename_ops.commit_renames(
-                    results, base_dir, progress_cb=cb, cancel_event=self._cancel
+                    results,
+                    base_dir,
+                    progress_cb=cb,
+                    cancel_event=self._cancel,
+                    crop=crop,
                 )
                 self._queue.put(("commit_done", summary))
             except Exception as exc:  # noqa: BLE001
@@ -438,8 +457,10 @@ class FacePickerApp(tk.Tk):
 
     def _show_commit_summary(self, summary: dict) -> None:
         failed = summary.get("failed", [])
-        message = (
-            f"リネーム完了: {summary['renamed']} 件\n"
+        message = f"リネーム完了: {summary['renamed']} 件\n"
+        if summary.get("cropped"):
+            message += f"トリミング完了: {summary['cropped']} 件（縦4cm×横3cm）\n"
+        message += (
             f"スキップ: {summary['skipped']} 件\n"
             f"失敗: {len(failed)} 件"
         )

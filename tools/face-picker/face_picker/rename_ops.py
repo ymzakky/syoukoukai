@@ -1,21 +1,27 @@
-"""ファイルのリネームと取り消し（GUI 非依存）。
+"""ファイルのリネーム・トリミングと、その取り消し（GUI 非依存）。
 
 store-sorter の file_ops と同じ作法に揃える:
 個々の失敗は握って続行し、``{"...", "failed": [(パス, メッセージ)]}`` を返す。
 
 【重要】キャンセル・例外が起きても、成功した分は必ず履歴に残す（try/finally）。
 記録に失敗すると「元に戻せないファイル」が生まれ、取り返しがつかなくなる。
+
+【重要】トリミングは画素を書き換える不可逆操作なので、リネームと違って
+「名前を戻せば元通り」にはならない。原本を ``_トリミング前/`` に退避してから
+上書きし、履歴にその退避先を残すことで undo を成立させている。
+退避に失敗した場合はトリミングを実行しない（元に戻せない状態を作らない）。
 """
 
 from __future__ import annotations
 
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
-from . import journal
-from .constants import TARGET_STEM
-from .models import FolderResult, FolderStatus
+from . import cropping, journal
+from .constants import BACKUP_DIRNAME, TARGET_STEM
+from .models import Candidate, FolderResult, FolderStatus
 
 PathLike = Union[str, Path]
 
@@ -75,6 +81,26 @@ def plan_renames(results: Sequence[FolderResult]) -> List[Tuple[Path, Path]]:
     return plans
 
 
+def chosen_candidate(result: FolderResult) -> Optional[Candidate]:
+    """選択された写真に対応する候補（＝顔の位置を持つ）を返す。
+
+    手動で選び直された場合、その画像の候補にも顔矩形が入っていることがある
+    （顔は検出できたがスコアが伸びなかった、というケース）。見つからない場合は
+    ``None`` を返し、トリミング側は中央基準にフォールバックする。
+    """
+    if result.chosen is None:
+        return None
+    for candidate in result.candidates:
+        if candidate.path == result.chosen:
+            return candidate
+    return None
+
+
+def backup_path_for(src: Path) -> Path:
+    """原本の退避先を返す（``<フォルダ>/_トリミング前/<元のファイル名>``）。"""
+    return src.parent / BACKUP_DIRNAME / src.name
+
+
 # ------------------------------------------------------------------
 # 実行
 # ------------------------------------------------------------------
@@ -89,20 +115,36 @@ def commit_renames(
     base_dir: PathLike,
     progress_cb: Optional[ProgressCallback] = None,
     cancel_event: Optional[_CancelLike] = None,
+    crop: bool = True,
 ) -> Dict[str, object]:
     """選択された写真を ``顔写真.<拡張子>`` にリネームし、履歴に記録する。
+
+    ``crop`` が真の場合は、リネーム後に顔が中央へ来るよう縦 4cm × 横 3cm
+    （3:4）へ切り出す。原本は ``_トリミング前/`` に退避してから上書きするため、
+    ``undo_batch`` で画素ごと元に戻せる。
+
+    トリミングだけが失敗した場合もリネーム自体は成功として扱い、``failed`` に
+    理由を積む（リネームは済んでいるので、履歴には必ず残す必要がある）。
 
     Returns
     -------
     dict
-        ``{"renamed", "skipped", "failed", "total", "cancelled", "batch_id"}``。
-        ``failed`` は ``(ファイルパス, エラーメッセージ)`` のリスト。
+        ``{"renamed", "cropped", "skipped", "failed", "total", "cancelled",
+        "batch_id"}``。``failed`` は ``(ファイルパス, エラーメッセージ)`` のリスト。
     """
     base = Path(base_dir)
     plans = plan_renames(results)
     total = len(plans)
 
+    # 選択された写真 → 顔の位置。トリミングの基準に使う。
+    faces = {
+        Path(r.chosen): chosen_candidate(r)
+        for r in results
+        if r.chosen is not None
+    }
+
     renamed = 0
+    cropped = 0
     skipped = 0
     failed: List[Tuple[str, str]] = []
     cancelled = False
@@ -127,17 +169,32 @@ def commit_renames(
                         folder_rel = str(src.parent.relative_to(base))
                     except ValueError:
                         folder_rel = str(src.parent)
+
+                    backup_rel = ""
+                    if crop:
+                        # リネームは済んでいるので、ここで失敗しても
+                        # 履歴には必ず残す（下の entries.append は必ず通る）
+                        try:
+                            backup_rel = _crop_in_place(dest, faces.get(src))
+                            cropped += 1
+                        except Exception as exc:  # noqa: BLE001
+                            failed.append(
+                                (str(dest), f"トリミングに失敗（リネームは完了）: {exc}")
+                            )
+
                     entries.append(
                         journal.JournalEntry(
                             folder=folder_rel,
                             original=src.name,
                             renamed=dest.name,
+                            backup=backup_rel,
                         )
                     )
             except Exception as exc:  # noqa: BLE001 - 個々の失敗は握って続行
                 failed.append((str(src), str(exc)))
             if progress_cb is not None:
-                progress_cb(i, total, f"{i}/{total} 件をリネーム中… （{src.parent.name}）")
+                action = "リネーム・トリミング中" if crop else "リネーム中"
+                progress_cb(i, total, f"{i}/{total} 件を{action}… （{src.parent.name}）")
     finally:
         # キャンセル・例外時も、成功した分は必ず記録する（undo 不能を防ぐ）
         if entries:
@@ -156,12 +213,44 @@ def commit_renames(
 
     return {
         "renamed": renamed,
+        "cropped": cropped,
         "skipped": skipped,
         "failed": failed,
         "total": total,
         "cancelled": cancelled,
         "batch_id": batch_id if entries else "",
     }
+
+
+def _crop_in_place(target: Path, candidate: Optional[Candidate]) -> str:
+    """``target`` を証明写真サイズに切り出して上書きし、退避先の相対パスを返す。
+
+    原本の退避に失敗した場合は、トリミングを実行せずに例外を投げる。
+    「元に戻せないまま画素を書き換える」状態を作らないための順序であり、
+    ここを入れ替えてはいけない。
+    """
+    backup = backup_path_for(target)
+    backup.parent.mkdir(parents=True, exist_ok=True)
+    if backup.exists():
+        backup = unique_destination(backup.parent, backup.name)
+    # copy2 でタイムスタンプごと退避（失敗すればここで例外＝画素は無傷）
+    shutil.copy2(str(target), str(backup))
+
+    face = candidate.face if candidate is not None else None
+    source_shape = candidate.source_shape if candidate is not None else None
+    cropping.crop_to_id_photo(
+        target, face=face, source_shape=source_shape
+    )
+    return str(backup.relative_to(target.parent))
+
+
+def _prune_backup_dir(folder: Path) -> None:
+    """空になった退避フォルダを削除する（失敗しても無視する）。"""
+    try:
+        if folder.name == BACKUP_DIRNAME and not any(folder.iterdir()):
+            folder.rmdir()
+    except OSError:
+        pass
 
 
 def undo_batch(
@@ -209,6 +298,7 @@ def undo_batch(
         folder = base_path / entry.folder
         current = folder / entry.renamed
         original = folder / entry.original
+        backup = folder / entry.backup if entry.backup else None
         try:
             if not current.exists():
                 skipped += 1
@@ -216,7 +306,23 @@ def undo_batch(
                 failed.append(
                     (str(current), f"元の名前「{entry.original}」が既に使われています")
                 )
+            elif backup is not None and backup.exists():
+                # トリミング済み: 切り出した方を捨て、退避した原本を元の名前で戻す。
+                # 名前を戻すだけでは画素が切り出されたままになるため、
+                # 原本の復元を優先する。
+                current.unlink()
+                backup.rename(original)
+                _prune_backup_dir(backup.parent)
+                restored += 1
+            elif backup is not None:
+                failed.append(
+                    (
+                        str(current),
+                        f"トリミング前の原本「{entry.backup}」が見つかりません",
+                    )
+                )
             else:
+                # リネームのみ（トリミング無し・旧バージョンの履歴）
                 current.rename(original)
                 restored += 1
         except Exception as exc:  # noqa: BLE001

@@ -22,11 +22,17 @@ PathLike = Union[str, Path]
 
 @dataclass
 class JournalEntry:
-    """1 ファイルのリネーム記録。"""
+    """1 ファイルのリネーム記録。
+
+    トリミングを行った場合は ``backup`` に原本の退避先（フォルダからの相対パス）
+    が入る。リネームだけを行った古い履歴には無いため、既定は空文字にしている
+    （旧バージョンが書いた履歴も読めるようにするため）。
+    """
 
     folder: str  # base からの相対パス
     original: str  # 元のファイル名
     renamed: str  # リネーム後のファイル名
+    backup: str = ""  # トリミング前の原本（folder からの相対パス）。無い場合は空
 
 
 @dataclass
@@ -57,6 +63,7 @@ class JournalBatch:
                     folder=str(e.get("folder", "")),
                     original=str(e.get("original", "")),
                     renamed=str(e.get("renamed", "")),
+                    backup=str(e.get("backup", "")),
                 )
                 for e in data.get("entries", [])
             ],

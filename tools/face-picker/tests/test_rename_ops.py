@@ -7,27 +7,46 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 
+import pytest
 from PIL import Image
 
 from face_picker import journal, rename_ops
-from face_picker.models import FolderResult, FolderStatus
+from face_picker.constants import BACKUP_DIRNAME, CROP_ASPECT_H, CROP_ASPECT_W
+from face_picker.models import Candidate, FaceBox, FolderResult, FolderStatus
+
+ASPECT = CROP_ASPECT_W / CROP_ASPECT_H  # 0.75
 
 
-def _img(path, color=(200, 200, 200)):
+def _img(path, color=(200, 200, 200), size=(20, 20)):
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", (20, 20), color).save(path)
+    Image.new("RGB", size, color).save(path)
     return path
 
 
-def _result(folder, chosen, status=FolderStatus.AUTO):
+def _result(folder, chosen, status=FolderStatus.AUTO, candidates=None):
     return FolderResult(
         folder=folder,
         images=sorted(folder.iterdir()) if folder.exists() else [],
+        candidates=candidates or [],
         status=status,
         chosen=chosen,
         auto_chosen=chosen,
     )
+
+
+# 既定ではトリミングを切って、従来のリネーム挙動をそのまま検証する。
+# トリミングを含む経路は下の専用セクションで扱う。
+@pytest.fixture(autouse=True)
+def _no_crop_by_default(monkeypatch):
+    original = rename_ops.commit_renames
+
+    def no_crop(*args, **kwargs):
+        kwargs.setdefault("crop", False)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(rename_ops, "commit_renames", no_crop)
 
 
 # ------------------------------------------------------------------
@@ -299,3 +318,202 @@ def test_commit_undo_commit_cycle(tmp_path):
     assert summary["renamed"] == 1
     assert (folder / "顔写真.jpg").exists()
     assert not src.exists()
+
+
+# ------------------------------------------------------------------
+# リネーム＋トリミング
+#
+# 【ゲート】トリミングは画素を書き換える不可逆操作なので、
+# 「原本を退避してから上書きし、undo で画素ごと戻せる」ことをここで保証する。
+# ------------------------------------------------------------------
+
+
+def _crop_result(folder, src, face=None, source_shape=None):
+    """顔の位置を持つ候補付きの結果を作る。"""
+    candidate = Candidate(path=src, face=face, source_shape=source_shape)
+    return _result(folder, src, candidates=[candidate])
+
+
+def _commit_with_crop(results, base):
+    """fixture のトリミング無効化を迂回して本来の経路を呼ぶ。"""
+    from face_picker.rename_ops import commit_renames as real
+
+    return real(results, base, crop=True)
+
+
+def test_commit_crops_to_3_to_4(tmp_path):
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    summary = _commit_with_crop(
+        [_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path
+    )
+
+    assert summary["renamed"] == 1
+    assert summary["cropped"] == 1
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.width / float(out.height) == pytest.approx(ASPECT, abs=0.01)
+
+
+def test_commit_backs_up_original(tmp_path):
+    """トリミング前の原本が退避されること。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    _commit_with_crop([_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path)
+
+    # 退避はリネームの後に行うため、退避先はリネーム後の名前になる
+    backup = folder / BACKUP_DIRNAME / "顔写真.jpg"
+    assert backup.exists(), "原本が退避されていない"
+    with Image.open(backup) as original:
+        assert original.size == (1200, 1600), "退避した原本が書き換えられている"
+
+
+def test_undo_restores_original_pixels(tmp_path):
+    """undo でファイル名だけでなく、切り出す前の画素まで戻ること。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    _commit_with_crop([_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path)
+    result = rename_ops.undo_batch(tmp_path)
+
+    assert result["restored"] == 1
+    assert result["failed"] == []
+    assert src.exists()
+    with Image.open(src) as restored:
+        assert restored.size == (1200, 1600), "トリミングされたままになっている"
+    assert not (folder / "顔写真.jpg").exists()
+    # 空になった退避フォルダは片付ける
+    assert not (folder / BACKUP_DIRNAME).exists()
+
+
+def test_undo_journal_records_backup(tmp_path):
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+    _commit_with_crop([_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path)
+
+    entry = journal.load_batches(tmp_path)[0].entries[0]
+    assert entry.original == "写真.jpg"
+    assert entry.renamed == "顔写真.jpg"
+    # 退避先はフォルダからの相対パス。区切り文字は OS 依存なので Path で比較する。
+    assert Path(entry.backup) == Path(BACKUP_DIRNAME) / "顔写真.jpg"
+    assert (folder / entry.backup).exists()
+
+
+def test_crop_uses_detection_coordinates(tmp_path):
+    """検出座標が原寸へ換算されること（換算漏れは無関係な場所を切り抜く）。"""
+    folder = tmp_path / "事業者"
+    # 原寸 3000x4000、検出は 1200x1600 に縮小されていたと仮定する
+    src = _img(folder / "写真.jpg", size=(3000, 4000))
+    face = FaceBox(700, 900, 200, 200)  # 検出画像上の右下寄り
+
+    _commit_with_crop(
+        [_crop_result(folder, src, face, source_shape=(1600, 1200))], tmp_path
+    )
+
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.width / float(out.height) == pytest.approx(ASPECT, abs=0.01)
+
+
+def test_commit_without_face_still_crops(tmp_path):
+    """顔情報が無い（手動選択）場合も中央基準で切り出せること。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1600, 1200))
+
+    summary = _commit_with_crop([_result(folder, src)], tmp_path)
+
+    assert summary["cropped"] == 1
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.width / float(out.height) == pytest.approx(ASPECT, abs=0.01)
+
+
+def test_crop_failure_keeps_rename_and_journal(tmp_path, monkeypatch):
+    """トリミングが失敗しても、リネームは残り undo できること。
+
+    ここが崩れると「リネームされたのに履歴に無い」＝元に戻せないファイルが
+    生まれるため、最も重要な不変条件。
+    """
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    def boom(*args, **kwargs):
+        raise OSError("ディスクがいっぱいです")
+
+    monkeypatch.setattr(rename_ops.cropping, "crop_to_id_photo", boom)
+
+    summary = _commit_with_crop(
+        [_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path
+    )
+
+    assert summary["renamed"] == 1
+    assert summary["cropped"] == 0
+    assert len(summary["failed"]) == 1
+    assert (folder / "顔写真.jpg").exists()
+
+    # 履歴が残っており、undo で元に戻せる
+    assert len(journal.load_batches(tmp_path)) == 1
+    rename_ops.undo_batch(tmp_path)
+    assert src.exists()
+
+
+def test_backup_failure_leaves_pixels_untouched(tmp_path, monkeypatch):
+    """原本を退避できない場合、画素を書き換えないこと。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    def boom(*args, **kwargs):
+        raise OSError("退避に失敗")
+
+    monkeypatch.setattr(rename_ops.shutil, "copy2", boom)
+
+    summary = _commit_with_crop(
+        [_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path
+    )
+
+    assert summary["renamed"] == 1
+    assert summary["cropped"] == 0
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.size == (1200, 1600), "退避に失敗したのに切り抜かれている"
+
+
+def test_backup_dir_is_not_scanned_as_business_folder(tmp_path):
+    """退避フォルダが事業者フォルダとして拾われないこと。"""
+    from face_picker import folder_scanner
+
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+    _commit_with_crop([_crop_result(folder, src, FaceBox(500, 500, 300, 300))], tmp_path)
+
+    assert folder_scanner.list_business_folders(folder) == []
+
+
+def test_crop_disabled_leaves_image_untouched(tmp_path):
+    """crop=False ならリネームのみ（従来の挙動）。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "写真.jpg", size=(1200, 1600))
+
+    summary = rename_ops.commit_renames([_result(folder, src)], tmp_path, crop=False)
+
+    assert summary["cropped"] == 0
+    assert not (folder / BACKUP_DIRNAME).exists()
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.size == (1200, 1600)
+
+
+def test_commit_crop_undo_commit_cycle(tmp_path):
+    """リネーム＋トリミング → 取り消し → 再実行 が破綻なく回ること。"""
+    folder = tmp_path / "事業者"
+    src = _img(folder / "元写真.jpg", size=(1200, 1600))
+    face = FaceBox(500, 500, 300, 300)
+
+    _commit_with_crop([_crop_result(folder, src, face)], tmp_path)
+    rename_ops.undo_batch(tmp_path)
+    assert src.exists()
+    with Image.open(src) as restored:
+        assert restored.size == (1200, 1600)
+
+    summary = _commit_with_crop([_crop_result(folder, src, face)], tmp_path)
+    assert summary["renamed"] == 1
+    assert summary["cropped"] == 1
+    with Image.open(folder / "顔写真.jpg") as out:
+        assert out.width / float(out.height) == pytest.approx(ASPECT, abs=0.01)
