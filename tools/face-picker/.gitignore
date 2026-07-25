@@ -1,0 +1,13 @@
+# Python / PyInstaller / pytest の生成物
+__pycache__/
+*.py[cod]
+.pytest_cache/
+build/
+dist/
+*.spec.bak
+
+# 仮想環境
+.venv/
+
+# 動作確認用サンプルデータ（generate_sample_data.py の出力）
+sample_data/
