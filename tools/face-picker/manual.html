@@ -1,0 +1,933 @@
+<title>顔写真ピッカー 使い方マニュアル</title>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --bg-panel: #FFFFFF;
+    --ink: #2B2A26;
+    --ink-soft: #5C5A52;
+    --line: #E3E0D6;
+    --accent: #1F5C4B;
+    --accent-soft: #E4EFE9;
+    --accent-strong: #143F33;
+    --chip-bg: #EFEDE4;
+    --chip-ink: #4A4737;
+    --status-ok-bg: #E8F4EC;
+    --status-ok-line: #2E7D4F;
+    --status-ok-ink: #1E5C38;
+    --status-warn-bg: #FBF3DE;
+    --status-warn-line: #B8860B;
+    --status-warn-ink: #8A6508;
+    --status-bad-bg: #FBEAE8;
+    --status-bad-line: #C0392B;
+    --status-bad-ink: #96291D;
+    --status-mute-bg: #EFEEE9;
+    --status-mute-line: #9A978C;
+    --status-mute-ink: #5F5C53;
+    --shadow: 0 1px 2px rgba(43,42,38,0.06), 0 8px 24px rgba(43,42,38,0.05);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #1B1C19;
+    --bg-panel: #232420;
+    --ink: #EDEAE0;
+    --ink-soft: #B4B0A2;
+    --line: #38392F;
+    --accent: #6FBF9C;
+    --accent-soft: #263A31;
+    --accent-strong: #9AD8B9;
+    --chip-bg: #2C2D26;
+    --chip-ink: #D8D4C4;
+    --status-ok-bg: #1E3226;
+    --status-ok-line: #4C9A6E;
+    --status-ok-ink: #8FD3AA;
+    --status-warn-bg: #332B14;
+    --status-warn-line: #C79A2E;
+    --status-warn-ink: #E0B84E;
+    --status-bad-bg: #351F1B;
+    --status-bad-line: #C0594A;
+    --status-bad-ink: #E28D7C;
+    --status-mute-bg: #2A2B25;
+    --status-mute-line: #6E6C61;
+    --status-mute-ink: #B4B0A2;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1B1C19;
+      --bg-panel: #232420;
+      --ink: #EDEAE0;
+      --ink-soft: #B4B0A2;
+      --line: #38392F;
+      --accent: #6FBF9C;
+      --accent-soft: #263A31;
+      --accent-strong: #9AD8B9;
+      --chip-bg: #2C2D26;
+      --chip-ink: #D8D4C4;
+      --status-ok-bg: #1E3226;
+      --status-ok-line: #4C9A6E;
+      --status-ok-ink: #8FD3AA;
+      --status-warn-bg: #332B14;
+      --status-warn-line: #C79A2E;
+      --status-warn-ink: #E0B84E;
+      --status-bad-bg: #351F1B;
+      --status-bad-line: #C0594A;
+      --status-bad-ink: #E28D7C;
+      --status-mute-bg: #2A2B25;
+      --status-mute-line: #6E6C61;
+      --status-mute-ink: #B4B0A2;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    }
+  }
+
+  @font-face {
+    font-family: 'UI Sans';
+    src: local('Yu Gothic UI'), local('Noto Sans JP'), local('Hiragino Sans');
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "UI Sans", "Yu Gothic UI", "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+    line-height: 1.85;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 760px);
+    justify-content: center;
+    gap: 48px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 24px 120px;
+  }
+
+  h1, h2, h3 {
+    font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", serif;
+    font-weight: 600;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  header.hero {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 32px;
+    margin-bottom: 8px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  h1.title {
+    font-size: 34px;
+    margin: 14px 0 10px;
+    letter-spacing: 0.01em;
+  }
+
+  .subtitle {
+    color: var(--ink-soft);
+    font-size: 16.5px;
+    max-width: 62ch;
+    margin: 0;
+  }
+
+  /* ---- サイドバー目次 ---- */
+  nav.toc {
+    position: sticky;
+    top: 40px;
+    align-self: start;
+    font-size: 14.5px;
+  }
+
+  nav.toc .toc-label {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+
+  nav.toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  nav.toc li { margin: 0; }
+
+  nav.toc a {
+    display: block;
+    padding: 7px 0 7px 16px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  nav.toc a:hover {
+    color: var(--accent);
+    border-left-color: var(--line);
+  }
+
+  nav.toc a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---- 本文 ---- */
+  main { min-width: 0; }
+
+  section {
+    padding-top: 52px;
+    border-top: 1px solid var(--line);
+    margin-top: 52px;
+  }
+
+  section:first-of-type {
+    padding-top: 0;
+    border-top: none;
+    margin-top: 40px;
+  }
+
+  .section-number {
+    display: inline-block;
+    font-family: "UI Sans", sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+
+  h2 {
+    font-size: 24px;
+    margin: 0 0 18px;
+    scroll-margin-top: 32px;
+  }
+
+  h3 {
+    font-size: 17.5px;
+    margin: 28px 0 10px;
+    scroll-margin-top: 32px;
+  }
+
+  p { margin: 0 0 14px; }
+  ul, ol.steps { margin: 0 0 16px; padding-left: 0; }
+  main ul:not(.plain) { padding-left: 20px; }
+  main ul li { margin-bottom: 6px; }
+
+  .lead {
+    font-size: 17px;
+    color: var(--ink-soft);
+  }
+
+  /* UI文言チップ */
+  .ui {
+    display: inline-block;
+    font-family: "SFMono-Regular", Consolas, "Yu Gothic UI", monospace;
+    font-size: 0.92em;
+    background: var(--chip-bg);
+    color: var(--chip-ink);
+    padding: 1px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--chip-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--chip-ink);
+  }
+
+  pre.tree {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 13.5px;
+    line-height: 1.75;
+    overflow-x: auto;
+    margin: 16px 0 20px;
+    color: var(--ink-soft);
+  }
+
+  pre.tree b { color: var(--accent-strong); font-weight: 700; }
+
+  /* 準備物リスト */
+  .prep-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin: 20px 0 24px;
+  }
+
+  .prep-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .prep-card .icon {
+    font-size: 20px;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .prep-card .label {
+    font-weight: 700;
+    font-size: 14.5px;
+    margin-bottom: 4px;
+  }
+
+  .prep-card .desc {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  /* コールアウト */
+  .callout {
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 20px 0;
+    border: 1px solid var(--line);
+    font-size: 15px;
+  }
+
+  .callout.important {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  }
+
+  .callout.warn {
+    background: var(--status-warn-bg);
+    border-color: var(--status-warn-line);
+  }
+
+  .callout .callout-label {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: var(--accent-strong);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .callout.warn .callout-label { color: var(--status-warn-ink); }
+
+  .callout ul { margin: 8px 0 0; padding-left: 20px; }
+  .callout li { margin-bottom: 4px; }
+
+  /* 手順ステップ */
+  ol.steps {
+    counter-reset: step;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  ol.steps > li {
+    counter-increment: step;
+    position: relative;
+    padding: 18px 0 18px 52px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  ol.steps > li:last-child { border-bottom: none; }
+
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 18px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-family: "UI Sans", sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  ol.steps > li > .step-title {
+    font-weight: 700;
+    font-size: 16px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  ol.steps > li > p { margin-bottom: 8px; }
+
+  ol.steps ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+  }
+
+  ol.steps ul li {
+    margin-bottom: 4px;
+    font-size: 14.8px;
+    color: var(--ink-soft);
+  }
+
+  /* ステータス見本カード */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin: 18px 0 24px;
+  }
+
+  .status-card {
+    border-radius: 10px;
+    padding: 16px 18px;
+    border: 1px solid;
+  }
+
+  .status-card.ok {
+    background: var(--status-ok-bg);
+    border-color: var(--status-ok-line);
+  }
+  .status-card.warn {
+    background: var(--status-warn-bg);
+    border-color: var(--status-warn-line);
+  }
+  .status-card.bad {
+    background: var(--status-bad-bg);
+    border-color: var(--status-bad-line);
+  }
+  .status-card.mute {
+    background: var(--status-mute-bg);
+    border-color: var(--status-mute-line);
+  }
+
+  .status-card .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 8px;
+  }
+  .status-card.ok .dot { background: var(--status-ok-line); }
+  .status-card.warn .dot { background: var(--status-warn-line); }
+  .status-card.bad .dot { background: var(--status-bad-line); }
+  .status-card.mute .dot { background: var(--status-mute-line); }
+
+  .status-card .status-name {
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .status-card.ok .status-name { color: var(--status-ok-ink); }
+  .status-card.warn .status-name { color: var(--status-warn-ink); }
+  .status-card.bad .status-name { color: var(--status-bad-ink); }
+  .status-card.mute .status-name { color: var(--status-mute-ink); }
+
+  .status-card .status-desc {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+
+  /* Q&A */
+  .qa {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 20px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+
+  .qa .q {
+    padding: 14px 0;
+    font-weight: 700;
+    font-size: 15px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .qa .q::before {
+    content: "Q";
+    color: var(--accent);
+    font-family: "Yu Mincho", serif;
+    flex-shrink: 0;
+  }
+
+  .qa .a {
+    padding: 0 0 16px 22px;
+    color: var(--ink-soft);
+    font-size: 14.8px;
+    border-top: 1px dashed var(--line);
+    padding-top: 12px;
+  }
+
+  /* 用語集 */
+  dl.glossary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 10px 20px;
+    font-size: 14.8px;
+  }
+
+  dl.glossary dt {
+    font-weight: 700;
+    color: var(--accent-strong);
+    white-space: nowrap;
+  }
+
+  dl.glossary dd {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  .table-wrap { overflow-x: auto; }
+
+  table.spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+    margin: 8px 0 20px;
+  }
+
+  table.spec th, table.spec td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  table.spec th {
+    color: var(--ink-soft);
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  table.spec th[scope="row"] {
+    text-transform: none;
+    font-size: 14.5px;
+    color: var(--ink);
+    white-space: nowrap;
+  }
+
+  footer {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding-top: 24px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 880px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    nav.toc {
+      position: static;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 24px;
+      margin-bottom: 8px;
+    }
+    nav.toc ol {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 4px;
+      border-left: none;
+    }
+    nav.toc li a {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 14px;
+    }
+  }
+
+  @media print {
+    nav.toc { display: none; }
+    .layout { grid-template-columns: 1fr; max-width: 100%; }
+    section { break-inside: avoid; }
+  }
+</style>
+
+<div class="layout">
+  <header class="hero">
+    <span class="eyebrow">八王子まつり 出店受付事務局</span>
+    <h1 class="title">顔写真ピッカー 使い方マニュアル</h1>
+    <p class="subtitle">
+      事業者ごとのフォルダに混ざっている写真の中から、身分証明書用の顔写真を自動で見つけ出し、
+      <span class="ui">顔写真.jpg</span> という名前に付け替えるデスクトップアプリの操作手順書です。
+      自動で見つからなかった分は、画面のサムネイルから手で選べます。
+    </p>
+  </header>
+
+  <nav class="toc" aria-label="目次">
+    <div class="toc-label">目次</div>
+    <ol>
+      <li><a href="#about">このツールでできること</a></li>
+      <li><a href="#prep">事前に準備するもの</a></li>
+      <li><a href="#start">起動方法</a></li>
+      <li><a href="#steps">操作手順</a></li>
+      <li><a href="#status">判定結果の見方</a></li>
+      <li><a href="#threshold">しきい値の調整</a></li>
+      <li><a href="#undo">元に戻す</a></li>
+      <li><a href="#result">実行後の結果</a></li>
+      <li><a href="#qa">困ったときは</a></li>
+      <li><a href="#glossary">用語の補足</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <section id="about">
+      <p class="lead">
+        <strong>店舗振り分けツールの後工程</strong>にあたるツールです。振り分けが終わった各事業者フォルダには、
+        屋台や料理の写真に混じって身分証明書用の顔写真が1枚入っています。このツールは、その1枚を顔検出で自動的に探し出し、
+        <span class="ui">顔写真.jpg</span> にリネームします。自動判定に自信がないフォルダは「要手動」として色分けされ、
+        サムネイルをクリックするだけで正しい写真を指定できます。
+      </p>
+      <p>
+        リネームの履歴はフォルダ内に保存されるため、<strong>実行後でも、アプリを閉じた後でも、いつでも元のファイル名に戻せます。</strong>
+      </p>
+    </section>
+
+    <section id="prep">
+      <span class="section-number">準備</span>
+      <h2>事前に準備するもの</h2>
+
+      <div class="prep-grid">
+        <div class="prep-card">
+          <span class="icon">🖥️</span>
+          <div class="label">ツール本体</div>
+          <div class="desc"><span class="ui">顔写真ピッカー.exe</span></div>
+        </div>
+        <div class="prep-card">
+          <span class="icon">📁</span>
+          <div class="label">事業者フォルダ一式</div>
+          <div class="desc">店舗振り分けツールで仕分けたあとの、事業者名ごとのフォルダ</div>
+        </div>
+      </div>
+
+      <h3>対象となるフォルダの形</h3>
+      <p>
+        事業者フォルダが<strong>並んでいる親フォルダ</strong>を、ツールに指定します。
+        親フォルダの<strong>1階層下</strong>までを見に行きます。
+      </p>
+
+      <pre class="tree">対象フォルダ/          ← <b>これをツールで選びます</b>
+  からあげ専門店コッコ/
+    からあげ専門店コッコ_01.jpg     ← 料理の写真
+    からあげ専門店コッコ_02.jpg     ← 顔写真（これを見つけます）
+    からあげ専門店コッコ_03.png
+  けんちん汁の会/
+    けんちん汁の会_01.jpg
+    けんちん汁の会_02.jpg
+  ...</pre>
+
+      <div class="callout important">
+        <div class="callout-label">⚠ 選ぶのは「事業者フォルダ」ではなく、その1つ上のフォルダです</div>
+        個別の事業者フォルダを直接選ぶと、その中の写真ではなく、さらに下の階層を探しに行ってしまいます。
+        事業者フォルダがずらりと並んでいる階層を選んでください。
+      </div>
+
+      <div class="table-wrap">
+        <table class="spec">
+          <tr><th scope="row">対応する拡張子</th><td>jpg / jpeg / png / gif / bmp / webp / tif / tiff（大文字・小文字どちらも可）</td></tr>
+          <tr><th scope="row">走査する深さ</th><td>選んだフォルダの直下1階層分（サブフォルダのさらに下は見ません）</td></tr>
+          <tr><th scope="row">リネーム後の名前</th><td><code>顔写真.jpg</code> のように、拡張子は元のまま引き継がれます</td></tr>
+        </table>
+      </div>
+    </section>
+
+    <section id="start">
+      <span class="section-number">起動</span>
+      <h2>起動方法</h2>
+      <p>
+        <span class="ui">顔写真ピッカー.exe</span> をダブルクリックします。
+        「顔写真ピッカー（身分証明書用 顔写真 抽出ツール）」という名前のウィンドウが開けば起動完了です。
+      </p>
+      <div class="callout">
+        <div class="callout-label">💡 初回起動は少し時間がかかります</div>
+        画像を解析する部品を内蔵しているためファイルサイズが大きく、<strong>起動まで5〜10秒かかることがあります</strong>。
+        ダブルクリックしてすぐ画面が出なくても、何度も押さずにそのままお待ちください。
+      </div>
+    </section>
+
+    <section id="steps">
+      <span class="section-number">操作手順</span>
+      <h2>操作手順</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-title">対象フォルダを選ぶ</span>
+          <p>画面左上の <span class="ui">対象フォルダを選ぶ</span> ボタンを押し、事業者フォルダが並んでいる親フォルダを選びます。</p>
+          <ul>
+            <li>選ぶとボタンの右にフォルダの場所が表示されます</li>
+            <li>過去にこのフォルダで実行した履歴があれば、<span class="ui">元に戻す</span> ボタンが押せる状態になります</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">自動検出を開始</span>
+          <p><span class="ui">自動検出を開始</span> ボタンを押すと、各フォルダの画像から顔を探し、いちばん顔写真らしい1枚を選ぶ処理が始まります。</p>
+          <ul>
+            <li>進捗バーが進み、「◯/◯ フォルダを解析中…」と現在のフォルダ名が表示されます</li>
+            <li>途中で止めたいときは <span class="ui">キャンセル</span> ボタンを押します。<strong>それまでに解析できた分の結果は残ります</strong></li>
+            <li>写真の枚数が多いと時間がかかります。バーが進んでいれば処理中です</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">一覧を確認する</span>
+          <p>解析が終わると、フォルダごとに1行ずつ、そのフォルダの<strong>全画像がサムネイルで並びます</strong>。行の色と先頭の <span class="ui">●</span> 印で判定結果が分かります（詳しくは<a href="#status">判定結果の見方</a>）。</p>
+          <ul>
+            <li>自動で選ばれた写真には<strong>太い緑の枠</strong>が付き、顔として認識された位置にも枠が描かれます</li>
+            <li>サムネイルの下には、ファイル名と点数（0.00〜1.00）が表示されます</li>
+            <li><strong>サムネイルをダブルクリック</strong>すると拡大表示されます（<code>Esc</code> キーで閉じる）</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">間違っていれば選び直す</span>
+          <p>正しい写真の<strong>サムネイルをクリック</strong>するだけで、選択がその写真に移ります。緑枠が付け替わり、行の表示が <span class="ui">（変更済み）</span> になります。</p>
+          <ul>
+            <li>「要手動（黄）」の行は、どれも選ばれていない状態です。正しい写真をクリックしてください</li>
+            <li>「自動確定（緑）」の行でも、選ばれた写真が間違っていればクリックで選び直せます</li>
+            <li>画面上部の <span class="ui">表示:</span> を <span class="ui">要手動のみ</span> に切り替えると、手作業が必要な行だけが並びます</li>
+            <li><span class="ui">僅差のみ</span> に切り替えると、判定が際どかった行と、自分で選び直した行だけが並びます</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">リネームを実行</span>
+          <p>内容を確認できたら、画面下部の <span class="ui">リネームを実行</span> ボタンを押します。「◯件の写真を「顔写真」にリネームします。よろしいですか？」の確認画面で <span class="ui">はい</span> を選ぶと、実際のファイル名の変更が始まります。</p>
+          <ul>
+            <li>完了すると「リネーム完了：◯件 / スキップ：◯件 / 失敗：◯件」が表示されます</li>
+            <li>処理中に止めたい場合は <span class="ui">キャンセル</span> ボタンを押します。すでに変更済みの分はそのまま残り、<strong>元に戻すこともできます</strong></li>
+          </ul>
+        </li>
+      </ol>
+
+      <div class="callout warn">
+        <div class="callout-label">⚠ 実行前に、必ず緑枠を目で確認してください</div>
+        自動判定は便利ですが、<strong>必ず外れることがあります</strong>。特に次のような写真は苦手です。
+        <ul>
+          <li>帽子・マスク・サングラスを着けている、眼鏡が光っている</li>
+          <li>横顔、斜めを向いている、うつむいている</li>
+          <li>顔が小さく写っている、写真の端に寄っている</li>
+          <li>1枚に複数人が写っている</li>
+          <li>料理の模様や提灯などが、顔として誤って認識されている</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="status">
+      <span class="section-number">確認</span>
+      <h2>判定結果の見方</h2>
+      <p>解析後の一覧は、フォルダごとに4種類の状態で色分けされます。</p>
+
+      <div class="status-grid">
+        <div class="status-card ok">
+          <span><span class="dot"></span><span class="status-name">自動確定（緑）</span></span>
+          <div class="status-desc">顔写真らしい写真が見つかり、自動で選ばれた状態です。緑枠の写真が正しいか目で確認してください。</div>
+        </div>
+        <div class="status-card warn">
+          <span><span class="dot"></span><span class="status-name">要手動（黄）</span></span>
+          <div class="status-desc">自信を持って選べる写真がありませんでした。まだ何も選ばれていないので、正しい写真をクリックしてください。</div>
+        </div>
+        <div class="status-card mute">
+          <span><span class="dot"></span><span class="status-name">処理済み（灰）</span></span>
+          <div class="status-desc">そのフォルダに既に <span class="ui">顔写真.◯◯</span> があるため、対象から外されています。リネームもされません。</div>
+        </div>
+        <div class="status-card bad">
+          <span><span class="dot"></span><span class="status-name">画像なし（赤）</span></span>
+          <div class="status-desc">フォルダの中に画像が1枚もありません。写真が届いているか確認してください。</div>
+        </div>
+      </div>
+
+      <h3>行に付く補足の表示</h3>
+      <div class="table-wrap">
+        <table class="spec">
+          <tr><th scope="row"><span class="ui">（僅差・要確認）</span></th><td>1位と2位の点数がほとんど変わらず、判定が際どかったことを示します。<strong>必ず目視で確認してください。</strong></td></tr>
+          <tr><th scope="row"><span class="ui">（変更済み）</span></th><td>自動判定とは違う写真を、自分でクリックして選び直した行です。</td></tr>
+          <tr><th scope="row"><span class="ui">選択中: ◯◯.jpg</span></th><td>今この行でリネーム対象になっている写真のファイル名です。</td></tr>
+        </table>
+      </div>
+
+      <p>
+        画面下部には、全体の件数が
+        <span class="ui">自動確定 ◯ / 要手動 ◯ / 処理済み ◯ / 画像なし ◯　（僅差 ◯・変更済み ◯）</span>
+        の形で常に表示されます。<strong>「要手動」が0件になるまで</strong>作業するのが目安です。
+      </p>
+    </section>
+
+    <section id="threshold">
+      <span class="section-number">調整</span>
+      <h2>しきい値の調整</h2>
+      <p>
+        <span class="ui">採用しきい値</span> は、「何点以上なら自動で採用してよいか」の基準です。初期値は <strong>0.50</strong>、
+        スライダーで <strong>0.20〜0.80</strong> の範囲で変えられます。
+      </p>
+      <ul>
+        <li><strong>下げる（0.20 寄り）</strong>：自動確定が増え、要手動が減ります。そのぶん<strong>間違った写真が選ばれやすくなります</strong></li>
+        <li><strong>上げる（0.80 寄り）</strong>：自動確定が減り、要手動が増えます。手作業は増えますが、確実性は上がります</li>
+      </ul>
+      <p>
+        スライダーを動かしたあと <span class="ui">再判定</span> ボタンを押すと、判定がやり直されます。
+        <strong>顔検出をやり直すわけではないので、待ち時間はほぼありません。</strong>何度でも試して構いません。
+      </p>
+      <div class="callout important">
+        <div class="callout-label">💡 手で選び直した行は保護されます</div>
+        <span class="ui">再判定</span> を押しても、自分でクリックして選び直した行（<span class="ui">変更済み</span>）は上書きされません。
+        しきい値を何度調整しても、手作業の結果が消えることはありません。
+      </div>
+      <p>
+        なお、<span class="ui">処理済みフォルダも再解析する</span> にチェックを入れると、既に <span class="ui">顔写真.◯◯</span> があるフォルダも
+        解析の対象に含まれます（通常はチェック不要です）。
+      </p>
+    </section>
+
+    <section id="undo">
+      <span class="section-number">やり直し</span>
+      <h2>元に戻す</h2>
+      <p>
+        <span class="ui">元に戻す</span> ボタンを押すと、<strong>直前に実行したリネームがすべて取り消され、元のファイル名に戻ります。</strong>
+        確認画面で件数を確認してから <span class="ui">はい</span> を選んでください。
+      </p>
+      <ul>
+        <li>履歴は対象フォルダの中に <code>_顔写真リネーム履歴.json</code> というファイルで保存されます</li>
+        <li>そのため、<strong>アプリを閉じて別の日に開き直しても取り消せます</strong>。同じ対象フォルダを選び直すだけです</li>
+        <li>取り消し処理は、途中で止めると中途半端になるため<strong>キャンセルできません</strong>（件数が多くても最後まで実行されます）</li>
+        <li>取り消したあとは、もう一度 <span class="ui">自動検出を開始</span> から作業をやり直せます</li>
+      </ul>
+      <div class="callout warn">
+        <div class="callout-label">⚠ 履歴ファイルは消さないでください</div>
+        <code>_顔写真リネーム履歴.json</code> を削除すると、<strong>元に戻せなくなります</strong>。
+        作業がすべて完了し、もう戻す必要がないと確認できるまでは、対象フォルダの中に残しておいてください。
+      </div>
+    </section>
+
+    <section id="result">
+      <span class="section-number">結果</span>
+      <h2>実行後の結果</h2>
+      <p>
+        選択された写真が、それぞれのフォルダの中で <span class="ui">顔写真.◯◯</span> という名前に変わります。
+        <strong>ファイルが別の場所へ移動することはありません。</strong>フォルダの中でファイル名だけが変わります。
+      </p>
+      <ul>
+        <li>拡張子は元のまま引き継がれます（<code>_02.png</code> なら <code>顔写真.png</code>）</li>
+        <li>同じフォルダに既に <code>顔写真.jpg</code> がある場合は、<code>顔写真_1.jpg</code> のように連番が付き、<strong>上書きはされません</strong></li>
+        <li>選ばれていない写真、「処理済み」「画像なし」の行は、そのまま何も変更されません</li>
+        <li>1件でも失敗した場合、処理全体は止まらず、完了後にまとめて警告表示されます</li>
+      </ul>
+      <p>
+        実行が終わると <span class="ui">リネームを実行</span> ボタンは押せなくなります。続けて作業する場合は、
+        もう一度 <span class="ui">自動検出を開始</span> を押して、最新の状態で解析し直してください。
+      </p>
+    </section>
+
+    <section id="qa">
+      <span class="section-number">サポート</span>
+      <h2>困ったときは</h2>
+
+      <div class="qa">
+        <div class="q">「要手動（黄）」の行が多くて大変です</div>
+        <div class="a">画面上部の <span class="ui">表示:</span> を <span class="ui">要手動のみ</span> に切り替えると、手作業が必要な行だけが並び、上から順に処理できます。また <span class="ui">採用しきい値</span> のスライダーを少し下げて <span class="ui">再判定</span> を押すと自動確定が増えますが、そのぶん誤りも混ざりやすくなるため、緑枠の確認はより丁寧に行ってください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">起動時に「顔検出を初期化できません」というエラーが出ます</div>
+        <div class="a">顔検出に必要な部品が読み込めない状態です。この状態では顔検出が一切できません。表示されたメッセージに対処方法が記載されていますので、その内容を管理担当者にお伝えください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">間違った写真をリネームしてしまいました</div>
+        <div class="a"><span class="ui">元に戻す</span> ボタンで直前の実行をすべて取り消せます。アプリを閉じた後でも、同じ対象フォルダを選び直せば取り消せます。詳しくは<a href="#undo">元に戻す</a>をご覧ください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">顔が写っていないフォルダはどうなりますか</div>
+        <div class="a">「要手動（黄）」として表示され、何も選ばれていない状態になります。そのまま何も選ばなければ、そのフォルダはリネームされずに残ります。顔写真が届いていない事業者として、別途ご確認ください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">サムネイルの下にある数字は何ですか</div>
+        <div class="a">「その写真がどれくらい顔写真らしいか」を 0.00〜1.00 で表した点数です。顔が検出されなかった写真には数字が付きません。数字はあくまで参考で、<strong>最終的な判断は必ず写真そのものを見て行ってください。</strong></div>
+      </div>
+
+      <div class="qa">
+        <div class="q">処理が終わりません／画面が固まったように見えます</div>
+        <div class="a">写真の枚数が多いと、解析に時間がかかります。進捗バーとその右の案内文が動いていれば正常に処理中です。止めたい場合は <span class="ui">キャンセル</span> ボタンを押してください（取り消し処理中のみキャンセルできません）。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">同じフォルダに対して、もう一度実行しても大丈夫ですか</div>
+        <div class="a">問題ありません。既に <span class="ui">顔写真.◯◯</span> があるフォルダは「処理済み（灰）」として自動的に対象から外れるため、二重にリネームされることはありません。</div>
+      </div>
+    </section>
+
+    <section id="glossary">
+      <span class="section-number">補足</span>
+      <h2>用語の補足</h2>
+      <dl class="glossary">
+        <dt>点数</dt>
+        <dd>写真がどれくらい顔写真らしいかを表す 0.00〜1.00 の数値。顔の大きさ・中央にあるか・背景が無地か・目が写っているか・正面を向いているかを組み合わせて計算される。</dd>
+        <dt>採用しきい値</dt>
+        <dd>この点数以上であれば「自動確定」として緑表示にする基準（初期値0.50）。下回るフォルダは「要手動」になる。</dd>
+        <dt>僅差</dt>
+        <dd>1位と2位の点数がほとんど変わらない状態。自動で選ばれた写真が正解とは限らないため、目視確認を促す表示が付く。</dd>
+        <dt>変更済み</dt>
+        <dd>自動判定とは違う写真を、自分でクリックして選び直した行に付く表示。<span class="ui">再判定</span> を押しても上書きされない。</dd>
+        <dt>処理済み</dt>
+        <dd>そのフォルダに既に <span class="ui">顔写真.◯◯</span> があり、作業が完了しているとみなされる状態。リネームの対象外。</dd>
+      </dl>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>顔写真ピッカー 使い方マニュアル</span>
+    <span>八王子まつり2026 出店受付事務局</span>
+  </footer>
+</div>
