@@ -1,0 +1,768 @@
+<title>店舗振り分けツール 使い方マニュアル</title>
+<style>
+  :root {
+    --bg: #F7F6F2;
+    --bg-panel: #FFFFFF;
+    --ink: #2B2A26;
+    --ink-soft: #5C5A52;
+    --line: #E3E0D6;
+    --accent: #1F5C4B;
+    --accent-soft: #E4EFE9;
+    --accent-strong: #143F33;
+    --chip-bg: #EFEDE4;
+    --chip-ink: #4A4737;
+    --status-ok-bg: #E8F4EC;
+    --status-ok-line: #2E7D4F;
+    --status-ok-ink: #1E5C38;
+    --status-warn-bg: #FBF3DE;
+    --status-warn-line: #B8860B;
+    --status-warn-ink: #8A6508;
+    --status-bad-bg: #FBEAE8;
+    --status-bad-line: #C0392B;
+    --status-bad-ink: #96291D;
+    --shadow: 0 1px 2px rgba(43,42,38,0.06), 0 8px 24px rgba(43,42,38,0.05);
+  }
+
+  :root[data-theme="dark"] {
+    --bg: #1B1C19;
+    --bg-panel: #232420;
+    --ink: #EDEAE0;
+    --ink-soft: #B4B0A2;
+    --line: #38392F;
+    --accent: #6FBF9C;
+    --accent-soft: #263A31;
+    --accent-strong: #9AD8B9;
+    --chip-bg: #2C2D26;
+    --chip-ink: #D8D4C4;
+    --status-ok-bg: #1E3226;
+    --status-ok-line: #4C9A6E;
+    --status-ok-ink: #8FD3AA;
+    --status-warn-bg: #332B14;
+    --status-warn-line: #C79A2E;
+    --status-warn-ink: #E0B84E;
+    --status-bad-bg: #351F1B;
+    --status-bad-line: #C0594A;
+    --status-bad-ink: #E28D7C;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1B1C19;
+      --bg-panel: #232420;
+      --ink: #EDEAE0;
+      --ink-soft: #B4B0A2;
+      --line: #38392F;
+      --accent: #6FBF9C;
+      --accent-soft: #263A31;
+      --accent-strong: #9AD8B9;
+      --chip-bg: #2C2D26;
+      --chip-ink: #D8D4C4;
+      --status-ok-bg: #1E3226;
+      --status-ok-line: #4C9A6E;
+      --status-ok-ink: #8FD3AA;
+      --status-warn-bg: #332B14;
+      --status-warn-line: #C79A2E;
+      --status-warn-ink: #E0B84E;
+      --status-bad-bg: #351F1B;
+      --status-bad-line: #C0594A;
+      --status-bad-ink: #E28D7C;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+    }
+  }
+
+  @font-face {
+    font-family: 'UI Sans';
+    src: local('Yu Gothic UI'), local('Noto Sans JP'), local('Hiragino Sans');
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "UI Sans", "Yu Gothic UI", "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+    line-height: 1.85;
+    font-size: 16px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 760px);
+    justify-content: center;
+    gap: 48px;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 56px 24px 120px;
+  }
+
+  h1, h2, h3 {
+    font-family: "Yu Mincho", "Noto Serif JP", "Hiragino Mincho ProN", serif;
+    font-weight: 600;
+    text-wrap: balance;
+    color: var(--ink);
+  }
+
+  header.hero {
+    grid-column: 1 / -1;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 32px;
+    margin-bottom: 8px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    letter-spacing: 0.14em;
+    color: var(--accent);
+    font-weight: 700;
+    text-transform: uppercase;
+  }
+
+  .eyebrow::before {
+    content: "";
+    width: 18px;
+    height: 2px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  h1.title {
+    font-size: 34px;
+    margin: 14px 0 10px;
+    letter-spacing: 0.01em;
+  }
+
+  .subtitle {
+    color: var(--ink-soft);
+    font-size: 16.5px;
+    max-width: 62ch;
+    margin: 0;
+  }
+
+  /* ---- サイドバー目次 ---- */
+  nav.toc {
+    position: sticky;
+    top: 40px;
+    align-self: start;
+    font-size: 14.5px;
+  }
+
+  nav.toc .toc-label {
+    font-size: 12px;
+    letter-spacing: 0.12em;
+    color: var(--ink-soft);
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    font-weight: 700;
+  }
+
+  nav.toc ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    border-left: 1px solid var(--line);
+  }
+
+  nav.toc li { margin: 0; }
+
+  nav.toc a {
+    display: block;
+    padding: 7px 0 7px 16px;
+    margin-left: -1px;
+    border-left: 2px solid transparent;
+    color: var(--ink-soft);
+    text-decoration: none;
+    transition: color 0.15s ease, border-color 0.15s ease;
+  }
+
+  nav.toc a:hover {
+    color: var(--accent);
+    border-left-color: var(--line);
+  }
+
+  nav.toc a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  /* ---- 本文 ---- */
+  main { min-width: 0; }
+
+  section {
+    padding-top: 52px;
+    border-top: 1px solid var(--line);
+    margin-top: 52px;
+  }
+
+  section:first-of-type {
+    padding-top: 0;
+    border-top: none;
+    margin-top: 40px;
+  }
+
+  .section-number {
+    display: inline-block;
+    font-family: "UI Sans", sans-serif;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 12px;
+  }
+
+  h2 {
+    font-size: 24px;
+    margin: 0 0 18px;
+    scroll-margin-top: 32px;
+  }
+
+  h3 {
+    font-size: 17.5px;
+    margin: 28px 0 10px;
+    scroll-margin-top: 32px;
+  }
+
+  p { margin: 0 0 14px; }
+  ul, ol.steps { margin: 0 0 16px; padding-left: 0; }
+
+  .lead {
+    font-size: 17px;
+    color: var(--ink-soft);
+  }
+
+  /* UI文言チップ */
+  .ui {
+    display: inline-block;
+    font-family: "SFMono-Regular", Consolas, "Yu Gothic UI", monospace;
+    font-size: 0.92em;
+    background: var(--chip-bg);
+    color: var(--chip-ink);
+    padding: 1px 8px;
+    border-radius: 5px;
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+
+  code {
+    font-family: "SFMono-Regular", Consolas, monospace;
+    font-size: 0.9em;
+    background: var(--chip-bg);
+    padding: 1px 6px;
+    border-radius: 4px;
+    color: var(--chip-ink);
+  }
+
+  /* 準備物リスト */
+  .prep-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 14px;
+    margin: 20px 0 24px;
+  }
+
+  .prep-card {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+    box-shadow: var(--shadow);
+  }
+
+  .prep-card .icon {
+    font-size: 20px;
+    display: block;
+    margin-bottom: 8px;
+  }
+
+  .prep-card .label {
+    font-weight: 700;
+    font-size: 14.5px;
+    margin-bottom: 4px;
+  }
+
+  .prep-card .desc {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+  }
+
+  /* コールアウト */
+  .callout {
+    border-radius: 10px;
+    padding: 16px 20px;
+    margin: 20px 0;
+    border: 1px solid var(--line);
+    font-size: 15px;
+  }
+
+  .callout.important {
+    background: var(--accent-soft);
+    border-color: color-mix(in srgb, var(--accent) 35%, var(--line));
+  }
+
+  .callout .callout-label {
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    color: var(--accent-strong);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* 手順ステップ */
+  ol.steps {
+    counter-reset: step;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  ol.steps > li {
+    counter-increment: step;
+    position: relative;
+    padding: 18px 0 18px 52px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  ol.steps > li:last-child { border-bottom: none; }
+
+  ol.steps > li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 18px;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-family: "UI Sans", sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  ol.steps > li > .step-title {
+    font-weight: 700;
+    font-size: 16px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  ol.steps > li > p { margin-bottom: 8px; }
+
+  ol.steps ul {
+    margin: 8px 0 0;
+    padding-left: 20px;
+  }
+
+  ol.steps ul li {
+    margin-bottom: 4px;
+    font-size: 14.8px;
+    color: var(--ink-soft);
+  }
+
+  /* ステータス見本カード */
+  .status-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin: 18px 0 24px;
+  }
+
+  .status-card {
+    border-radius: 10px;
+    padding: 16px 18px;
+    border: 1px solid;
+  }
+
+  .status-card.ok {
+    background: var(--status-ok-bg);
+    border-color: var(--status-ok-line);
+  }
+  .status-card.warn {
+    background: var(--status-warn-bg);
+    border-color: var(--status-warn-line);
+  }
+  .status-card.bad {
+    background: var(--status-bad-bg);
+    border-color: var(--status-bad-line);
+  }
+
+  .status-card .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 8px;
+  }
+  .status-card.ok .dot { background: var(--status-ok-line); }
+  .status-card.warn .dot { background: var(--status-warn-line); }
+  .status-card.bad .dot { background: var(--status-bad-line); }
+
+  .status-card .status-name {
+    font-weight: 700;
+    font-size: 15px;
+  }
+  .status-card.ok .status-name { color: var(--status-ok-ink); }
+  .status-card.warn .status-name { color: var(--status-warn-ink); }
+  .status-card.bad .status-name { color: var(--status-bad-ink); }
+
+  .status-card .status-desc {
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    line-height: 1.6;
+  }
+
+  /* Q&A */
+  .qa {
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 20px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow);
+  }
+
+  .qa .q {
+    padding: 14px 0;
+    font-weight: 700;
+    font-size: 15px;
+    display: flex;
+    gap: 10px;
+  }
+
+  .qa .q::before {
+    content: "Q";
+    color: var(--accent);
+    font-family: "Yu Mincho", serif;
+    flex-shrink: 0;
+  }
+
+  .qa .a {
+    padding: 0 0 16px 22px;
+    color: var(--ink-soft);
+    font-size: 14.8px;
+    border-top: 1px dashed var(--line);
+    padding-top: 12px;
+  }
+
+  /* 用語集 */
+  dl.glossary {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 10px 20px;
+    font-size: 14.8px;
+  }
+
+  dl.glossary dt {
+    font-weight: 700;
+    color: var(--accent-strong);
+    white-space: nowrap;
+  }
+
+  dl.glossary dd {
+    margin: 0;
+    color: var(--ink-soft);
+  }
+
+  table.spec {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14.5px;
+    margin: 8px 0 20px;
+  }
+
+  table.spec th, table.spec td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  table.spec th {
+    color: var(--ink-soft);
+    font-weight: 600;
+    font-size: 12.5px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  footer {
+    grid-column: 1 / -1;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding-top: 24px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  @media (max-width: 880px) {
+    .layout {
+      grid-template-columns: 1fr;
+    }
+    nav.toc {
+      position: static;
+      border-bottom: 1px solid var(--line);
+      padding-bottom: 24px;
+      margin-bottom: 8px;
+    }
+    nav.toc ol {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 4px;
+      border-left: none;
+    }
+    nav.toc li a {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 6px 14px;
+    }
+  }
+
+  @media print {
+    nav.toc { display: none; }
+    .layout { grid-template-columns: 1fr; max-width: 100%; }
+    section { break-inside: avoid; }
+  }
+</style>
+
+<div class="layout">
+  <header class="hero">
+    <span class="eyebrow">八王子まつり 出店受付事務局</span>
+    <h1 class="title">店舗振り分けツール 使い方マニュアル</h1>
+    <p class="subtitle">
+      店舗名マスターの Excel と、集まった画像ファイルの名前を自動で照合し、店舗ごとのフォルダへ仕分けるデスクトップアプリの操作手順書です。
+      画面の表示どおりに進めれば、大量の画像も迷わず整理できます。
+    </p>
+  </header>
+
+  <nav class="toc" aria-label="目次">
+    <div class="toc-label">目次</div>
+    <ol>
+      <li><a href="#about">このツールでできること</a></li>
+      <li><a href="#prep">事前に準備するもの</a></li>
+      <li><a href="#start">起動方法</a></li>
+      <li><a href="#steps">操作手順</a></li>
+      <li><a href="#status">判定結果の見方</a></li>
+      <li><a href="#result">振り分け後の結果</a></li>
+      <li><a href="#qa">困ったときは</a></li>
+      <li><a href="#glossary">用語の補足</a></li>
+    </ol>
+  </nav>
+
+  <main>
+
+    <section id="about">
+      <p class="lead">
+        「〇〇商店_正面.jpg」のように店舗名を含む画像ファイルが大量にあるとき、店舗名マスターの Excel と照らし合わせて、
+        1店舗＝1フォルダの形に自動で仕分けるツールです。表記のゆれ（全角半角・空白・多少の打ち間違いなど）もある程度は自動で吸収し、
+        最終的な判断は必ず画面上で人の目で確認してから実行します。
+      </p>
+    </section>
+
+    <section id="prep">
+      <span class="section-number">準備</span>
+      <h2>事前に準備するもの</h2>
+      <p>作業を始める前に、次の3つを<strong>同じフォルダ</strong>にまとめて置いてください。</p>
+
+      <div class="prep-grid">
+        <div class="prep-card">
+          <span class="icon">🖥️</span>
+          <div class="label">ツール本体</div>
+          <div class="desc"><span class="ui">店舗振り分けツール.exe</span></div>
+        </div>
+        <div class="prep-card">
+          <span class="icon">📊</span>
+          <div class="label">店舗名マスター</div>
+          <div class="desc">出店者名簿の Excel（<code>.xlsx</code> / <code>.xlsm</code>）</div>
+        </div>
+        <div class="prep-card">
+          <span class="icon">🖼️</span>
+          <div class="label">画像ファイル一式</div>
+          <div class="desc">振り分けたい店舗の写真すべて</div>
+        </div>
+      </div>
+
+      <div class="callout important">
+        <div class="callout-label">⚠ 重要：置き場所は必ず同じフォルダに</div>
+        exe・Excel・画像ファイルが別々の場所にあると、ツールが画像を見つけられません。3つを1つのフォルダにまとめてから起動してください。
+        振り分け後は、このフォルダの中に店舗名ごとのサブフォルダが自動的に作られます。
+      </div>
+
+      <h3>画像ファイルの名前のつけ方</h3>
+      <p>
+        ファイル名の <span class="ui">_</span>（アンダースコア）より前の部分を「店舗名」として読み取ります。
+      </p>
+      <table class="spec">
+        <tr><th>命名の形</th><td><code>店舗名_任意の文字列.拡張子</code></td></tr>
+        <tr><th>例</th><td><code>たこ焼き山田_正面.jpg</code> → 店舗名として「たこ焼き山田」を読み取る</td></tr>
+        <tr><th><span class="ui">_</span> がない場合</th><td>拡張子を除いたファイル名全体を店舗名として扱う</td></tr>
+        <tr><th>対応する拡張子</th><td>jpg / jpeg / png / gif / bmp / webp / tif / tiff（大文字・小文字どちらも可）</td></tr>
+      </table>
+    </section>
+
+    <section id="start">
+      <span class="section-number">起動</span>
+      <h2>起動方法</h2>
+      <p>
+        フォルダ内の <span class="ui">店舗振り分けツール.exe</span> をダブルクリックするだけです。
+        「店舗名マッチング・画像振り分けツール」という名前のウィンドウが開けば起動完了です。
+      </p>
+    </section>
+
+    <section id="steps">
+      <span class="section-number">操作手順</span>
+      <h2>操作手順</h2>
+      <ol class="steps">
+        <li>
+          <span class="step-title">Excel を開く</span>
+          <p>画面左上の <span class="ui">Excel を開く</span> ボタンを押し、店舗名マスターの Excel ファイルを選びます。</p>
+          <ul>
+            <li>ファイル選択画面は、最初に exe と同じフォルダが表示されます</li>
+            <li>対応形式は <code>.xlsx</code> / <code>.xlsm</code></li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">シートと列を選ぶ</span>
+          <p><span class="ui">シート:</span> で対象のシートを、<span class="ui">照合する列:</span> で店舗名が入っている列を選びます。</p>
+          <ul>
+            <li>列の一覧は Excel の1行目（見出し行）の文字がそのまま表示されます</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">解析開始</span>
+          <p><span class="ui">解析開始</span> ボタンを押すと、画像の読み込み・サムネイル作成・店舗名の照合が自動で行われます。</p>
+          <ul>
+            <li>進捗バーが進み、完了すると一覧に結果が表示されます</li>
+            <li>結果は「確定済み・曖昧・不明」の3種類に色分けされます（詳しくは<a href="#status">判定結果の見方</a>）</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">一覧を確認・修正する</span>
+          <p>表示された一覧を上から確認していきます。行ごとにサムネイルをクリックすると拡大表示されます（<code>Esc</code> キーで閉じる）。</p>
+          <ul>
+            <li><strong>確定済み（緑）</strong>：フォルダ名欄の内容を確認し、違っていれば書き換えます</li>
+            <li><strong>曖昧（黄）</strong>：候補の店舗名でよければ <span class="ui">はい（この候補で確定）</span>、違う場合は <span class="ui">いいえ（手入力）</span> を選びます</li>
+            <li><strong>不明（赤）</strong>：フォルダ名欄に正しい店舗名を入力するか、候補一覧から選びます</li>
+            <li>振り分けから除外したい行は、チェックボックス「このグループを振り分け対象にする」を外します</li>
+          </ul>
+        </li>
+        <li>
+          <span class="step-title">（必要なときだけ）しきい値を調整して再分類</span>
+          <p>「不明」や「曖昧」が多すぎる・少なすぎると感じたら、<span class="ui">確定しきい値</span> ／ <span class="ui">曖昧しきい値</span> のスライダーを動かし、<span class="ui">再分類</span> ボタンを押します。判定基準が変わり、一覧が更新されます。</p>
+        </li>
+        <li>
+          <span class="step-title">振り分け実行（OK）</span>
+          <p>内容を確認できたら、<span class="ui">振り分け実行（OK）</span> ボタンを押します。「n フォルダ・n 枚の画像を移動します。よろしいですか？」の確認画面で<span class="ui">はい</span>を選ぶと、実際のフォルダ作成・画像移動が始まります。</p>
+          <ul>
+            <li>処理中に止めたい場合は <span class="ui">キャンセル</span> ボタンを押します</li>
+            <li>完了すると「移動：n枚 / スキップ：n枚 / 失敗：n件」が表示されます</li>
+          </ul>
+        </li>
+      </ol>
+    </section>
+
+    <section id="status">
+      <span class="section-number">確認</span>
+      <h2>判定結果の見方</h2>
+      <p>解析後の一覧は、店舗名マスターとの一致度に応じて3色で表示されます。</p>
+
+      <div class="status-grid">
+        <div class="status-card ok">
+          <span><span class="dot"></span><span class="status-name">確定済み</span></span>
+          <div class="status-desc">マスターの店舗名とほぼ一致（初期設定：一致度92以上）。基本的にはそのまま振り分けて問題ありません。</div>
+        </div>
+        <div class="status-card warn">
+          <span><span class="dot"></span><span class="status-name">曖昧</span></span>
+          <div class="status-desc">候補はあるが表記が違う可能性あり（初期設定：一致度75〜91）。候補が合っているか必ず目で確認してください。</div>
+        </div>
+        <div class="status-card bad">
+          <span><span class="dot"></span><span class="status-name">不明</span></span>
+          <div class="status-desc">マスターに近い店舗名が見つかりませんでした。フォルダ名を手入力してください。</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="result">
+      <span class="section-number">結果</span>
+      <h2>振り分け後の結果</h2>
+      <p>
+        Excel ファイルと同じフォルダの直下に、確定した店舗名ごとのフォルダが自動で作られ、その中に該当する画像が
+        <strong>移動</strong>されます（コピーではありません。元の場所には残りません）。
+      </p>
+      <ul>
+        <li>移動先に同名のファイルがすでにある場合は、<code>ファイル名_1.jpg</code> のように連番が付き、上書きはされません</li>
+        <li>フォルダ名に使えない記号（<code>&lt; &gt; : " / \ | ? *</code>）は自動的に <code>_</code> に置き換わります</li>
+        <li>1件でも移動に失敗した場合は、処理全体は止まらず、完了後にまとめて警告表示されます</li>
+      </ul>
+    </section>
+
+    <section id="qa">
+      <span class="section-number">サポート</span>
+      <h2>困ったときは</h2>
+
+      <div class="qa">
+        <div class="q">「不明」の行が多いのですが、どうすればいいですか？</div>
+        <div class="a"><span class="ui">曖昧しきい値</span>のスライダーを少し下げてから<span class="ui">再分類</span>を押すと、候補が表示されやすくなります。それでも見つからない場合は、フォルダ名欄に手入力してください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">Excel を開こうとするとエラーが出ます</div>
+        <div class="a">ファイルが破損している、または1行目に見出しがないなど、読み込めない形式の可能性があります。Excel 側でファイルを開き直して保存してから、もう一度お試しください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">途中で作業をやめたい</div>
+        <div class="a">解析中・振り分け中とも、画面下部の<span class="ui">キャンセル</span>ボタンでいつでも中断できます。振り分け中にキャンセルした場合、すでに移動済みの画像はそのまま残り、未処理の分だけ止まります。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">「振り分け実行（OK）」を押しても何も起きません</div>
+        <div class="a">対象となる行が0件（すべてチェックが外れている、またはフォルダ名が未入力）の場合は「振り分け対象がありません。」という案内のみが表示され、処理は行われません。一覧のチェックとフォルダ名を確認してください。</div>
+      </div>
+
+      <div class="qa">
+        <div class="q">サムネイルが表示されない・遅い</div>
+        <div class="a">画像の枚数が多いとサムネイル作成に時間がかかることがあります。進捗バーが進んでいれば処理中ですので、そのままお待ちください。</div>
+      </div>
+    </section>
+
+    <section id="glossary">
+      <span class="section-number">補足</span>
+      <h2>用語の補足</h2>
+      <dl class="glossary">
+        <dt>一致度</dt>
+        <dd>画像ファイル名から読み取った店舗名と、Excel マスターの店舗名がどれだけ似ているかを表す数値（100に近いほど一致）。</dd>
+        <dt>確定しきい値</dt>
+        <dd>この値以上の一致度であれば「確定済み」として自動で緑表示にする基準（初期値92）。</dd>
+        <dt>曖昧しきい値</dt>
+        <dd>この値以上、確定しきい値未満であれば「曖昧」として黄色表示にする基準（初期値75）。これを下回ると「不明」（赤）になる。</dd>
+      </dl>
+    </section>
+
+  </main>
+
+  <footer>
+    <span>店舗振り分けツール 使い方マニュアル</span>
+    <span>八王子まつり2026 出店受付事務局</span>
+  </footer>
+</div>
