@@ -1,0 +1,21 @@
+# 実行に必要な依存
+pillow>=10.0
+
+# 比較マスタ（Excel）の読み込み。.xlsx/.xlsm に対応（.xls 旧形式は非対応）。
+openpyxl>=3.1
+
+# 顔検出（OpenCV）
+#
+# 【重要】バージョンを 4 系に固定している。
+# opencv-python 5.0 以降は Haar カスケードの XML ファイル
+# （haarcascade_frontalface_default.xml 等）がパッケージから削除されており、
+# cv2.data.haarcascades が空になるため顔検出が一切できない。
+# 4.13.0.92 にはカスケード XML 17 個が同梱されていることを確認済み。
+# バージョンを上げる場合は、必ず face_picker/cascade_loader.py が
+# カスケードを解決できることを確認すること。
+opencv-python>=4.8,<5
+
+# numpy は opencv-python の依存として自動的に入るため明示指定はしない。
+
+# 開発・ビルド用（実行時には不要）
+#   pip install pyinstaller pytest
