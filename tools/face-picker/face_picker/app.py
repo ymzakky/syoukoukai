@@ -15,7 +15,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from typing import List, Optional
 
-from . import cascade_loader, journal, pipeline, rename_ops
+from . import cascade_loader, collect, journal, master_check, pipeline, rename_ops
 from .constants import DEFAULT_ACCEPT_THRESHOLD
 from .models import FolderResult, FolderStatus
 from .thumbnails import ThumbnailCache
@@ -27,6 +27,7 @@ FILTER_ALL = "すべて"
 FILTER_UNRESOLVED = "要手動のみ"
 FILTER_CLOSE = "僅差のみ"
 FILTER_AUTO = "自動確定のみ"
+FILTER_MASTER_MISSING = "顔写真不足のみ"
 
 
 def app_dir() -> Path:
@@ -50,6 +51,11 @@ class FacePickerApp(tk.Tk):
         self.results: List[FolderResult] = []
         self.row_widgets: List[FolderRow] = []
         self.cache = ThumbnailCache()
+
+        # 比較マスタ（CSV）関連の状態
+        self.master_path: Optional[Path] = None
+        self.master_names: List[str] = []
+        self.master_comparison: Optional[master_check.MasterComparison] = None
 
         # スレッド間通信
         self._queue: "queue.Queue[tuple]" = queue.Queue()
@@ -120,12 +126,51 @@ class FacePickerApp(tk.Tk):
         filter_combo = ttk.Combobox(
             thr,
             textvariable=self.filter_var,
-            values=[FILTER_ALL, FILTER_UNRESOLVED, FILTER_CLOSE, FILTER_AUTO],
-            width=12,
+            values=[
+                FILTER_ALL,
+                FILTER_UNRESOLVED,
+                FILTER_CLOSE,
+                FILTER_AUTO,
+                FILTER_MASTER_MISSING,
+            ],
+            width=14,
             state="readonly",
         )
         filter_combo.pack(side="left")
         filter_combo.bind("<<ComboboxSelected>>", lambda _e: self._render_rows())
+
+        # --- 比較マスタ（CSV） ---
+        master = ttk.Frame(self)
+        master.pack(fill="x", **pad)
+        ttk.Button(
+            master, text="比較マスタCSVを選ぶ", command=self.choose_master
+        ).pack(side="left")
+        self.master_lbl = ttk.Label(master, text="（未選択）")
+        self.master_lbl.pack(side="left", padx=8)
+        ttk.Label(master, text="照合列:").pack(side="left", padx=(8, 2))
+        self.master_col_var = tk.StringVar()
+        self.master_col_combo = ttk.Combobox(
+            master, textvariable=self.master_col_var, width=22, state="readonly"
+        )
+        self.master_col_combo.pack(side="left")
+        self.master_col_combo.bind(
+            "<<ComboboxSelected>>", lambda _e: self._apply_master()
+        )
+        self.master_header_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            master,
+            text="1行目は見出し",
+            variable=self.master_header_var,
+            command=self._apply_master,
+        ).pack(side="left", padx=(8, 0))
+        self.master_clear_btn = ttk.Button(
+            master, text="マスタを外す", command=self.clear_master, state="disabled"
+        )
+        self.master_clear_btn.pack(side="left", padx=(8, 0))
+
+        # マスタ照合の要約（顔写真あり/不足、フォルダ無しの一覧）を出す行。
+        self.master_note_lbl = ttk.Label(self, text="", justify="left", anchor="w")
+        self.master_note_lbl.pack(fill="x", padx=12, pady=(0, 2))
 
         # --- 進捗 ---
         prog = ttk.Frame(self)
@@ -154,6 +199,13 @@ class FacePickerApp(tk.Tk):
             action, text="元に戻す", command=self.undo, state="disabled"
         )
         self.undo_btn.pack(side="left", padx=(18, 0))
+        self.collect_btn = ttk.Button(
+            action,
+            text="差込用フォルダにまとめる",
+            command=self.collect,
+            state="disabled",
+        )
+        self.collect_btn.pack(side="left", padx=(18, 0))
         self.summary_lbl = ttk.Label(action, text="")
         self.summary_lbl.pack(side="left", padx=8)
 
@@ -183,7 +235,9 @@ class FacePickerApp(tk.Tk):
         self.base_dir = Path(path)
         self.folder_lbl.configure(text=str(self.base_dir))
         self.analyze_btn.configure(state="normal")
+        self.collect_btn.configure(state="normal")
         self.results = []
+        self.master_comparison = None
         self.list_area.clear()
         self.row_widgets = []
         self.commit_btn.configure(state="disabled")
@@ -210,6 +264,137 @@ class FacePickerApp(tk.Tk):
                 "「元に戻す」で取り消せます。"
             )
         )
+
+    # ------------------------------------------------------------------
+    # 比較マスタ（CSV）
+    # ------------------------------------------------------------------
+    def choose_master(self) -> None:
+        """比較マスタ CSV を選び、照合列を推測してから突き合わせる。"""
+        path = filedialog.askopenfilename(
+            title="比較マスタ（CSV）を選択",
+            filetypes=[("CSV", "*.csv"), ("すべて", "*.*")],
+        )
+        if not path:
+            return
+        self.master_path = Path(path)
+        try:
+            heads = master_check.headers(self.master_path)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("エラー", f"CSV を読み込めませんでした:\n{exc}")
+            return
+
+        labels = [
+            f"{i + 1}: {h}" if h else f"{i + 1}: (無題列)" for i, h in enumerate(heads)
+        ]
+        self.master_col_combo.configure(values=labels)
+        if labels:
+            self.master_col_combo.current(master_check.guess_name_column(heads))
+        self.master_lbl.configure(text=self.master_path.name)
+        self.master_clear_btn.configure(state="normal")
+        self._apply_master()
+
+    def clear_master(self) -> None:
+        """マスタ照合を解除し、ハイライトを消す。"""
+        self.master_path = None
+        self.master_names = []
+        self.master_comparison = None
+        self.master_col_combo.configure(values=[])
+        self.master_col_var.set("")
+        self.master_lbl.configure(text="（未選択）")
+        self.master_clear_btn.configure(state="disabled")
+        self.master_note_lbl.configure(text="")
+        master_check.clear(self.results)
+        if self.filter_var.get() == FILTER_MASTER_MISSING:
+            self.filter_var.set(FILTER_ALL)
+        self._render_rows()
+
+    def _selected_master_column(self) -> Optional[int]:
+        value = self.master_col_var.get()
+        if not value or ":" not in value:
+            return None
+        try:
+            return int(value.split(":", 1)[0]) - 1
+        except ValueError:
+            return None
+
+    def _apply_master(self) -> None:
+        """選択中の列でマスタ名を読み直し、結果と突き合わせて画面へ反映する。"""
+        if not self.master_path:
+            return
+        col = self._selected_master_column()
+        if col is None:
+            return
+        try:
+            names = master_check.read_master_names(
+                self.master_path, col, has_header=self.master_header_var.get()
+            )
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("エラー", f"マスタを読み込めませんでした:\n{exc}")
+            return
+
+        self.master_names = names
+        if not self.results:
+            self.master_comparison = None
+            master_check.clear(self.results)
+            self.master_note_lbl.configure(
+                text=(
+                    f"マスタ {len(names)} 件を読み込みました。"
+                    "「自動検出を開始」で解析すると顔写真の充足を照合します。"
+                ),
+                foreground="#444444",
+            )
+            return
+
+        self.master_comparison = master_check.compare(names, self.results)
+        self._refresh_master_view(rerender=True)
+
+    def _recompute_master(self) -> None:
+        """結果が入れ替わった後にマスタ照合をやり直す（行の再描画は呼び出し側）。"""
+        if self.master_names and self.results:
+            self.master_comparison = master_check.compare(
+                self.master_names, self.results
+            )
+        else:
+            self.master_comparison = None
+        self._update_master_note()
+
+    def _update_master_note(self) -> None:
+        """マスタ照合の要約ラベルを現在の集計に合わせて更新する。"""
+        comp = self.master_comparison
+        if comp is None:
+            return
+        parts = [
+            f"マスタ {comp.total} 件",
+            f"顔写真あり {len(comp.with_photo)}",
+            f"不足 {comp.missing_count}",
+        ]
+        text = "　/　".join(parts)
+        if comp.missing_no_folder:
+            sample = "、".join(comp.missing_no_folder[:10])
+            more = (
+                f" 他 {len(comp.missing_no_folder) - 10} 件"
+                if len(comp.missing_no_folder) > 10
+                else ""
+            )
+            text += (
+                f"\nフォルダが見つからない（{len(comp.missing_no_folder)}）: "
+                f"{sample}{more}"
+            )
+        self.master_note_lbl.configure(
+            text=text,
+            foreground="#c5221f" if comp.missing_count else "#137333",
+        )
+
+    def _refresh_master_view(self, rerender: bool = False) -> None:
+        """マスタ照合の要約ラベルと行のハイライトを更新する。"""
+        if self.master_comparison is None:
+            return
+        self._update_master_note()
+        if rerender:
+            self._render_rows()
+        else:
+            for row in self.row_widgets:
+                row.refresh_header()
 
     # ------------------------------------------------------------------
     # 解析
@@ -365,6 +550,49 @@ class FacePickerApp(tk.Tk):
         self._worker = threading.Thread(target=work, daemon=True)
         self._worker.start()
 
+    # ------------------------------------------------------------------
+    # 差込用フォルダにまとめる
+    # ------------------------------------------------------------------
+    def collect(self) -> None:
+        """各事業者の ``顔写真.*`` を ``差込用顔写真`` にまとめる（コピー）。"""
+        if self._worker and self._worker.is_alive():
+            return
+        if not self.base_dir:
+            messagebox.showwarning("確認", "対象フォルダを選んでください。")
+            return
+
+        dest = collect.collect_dir(self.base_dir)
+        if not messagebox.askyesno(
+            "確認",
+            "各事業者フォルダの「顔写真」を\n"
+            f"{dest}\n"
+            "に「<事業者名>.jpg」としてコピーします。\n"
+            "（PNG などは JPG に変換します。元の写真はそのまま残ります）\n\n"
+            "よろしいですか？",
+        ):
+            return
+
+        self._set_busy(True)
+        self._cancel.clear()
+        base_dir = self.base_dir
+
+        def work() -> None:
+            try:
+
+                def cb(current: int, total: int, message: str) -> None:
+                    self._queue.put(("progress", (current, total)))
+                    self._queue.put(("status", message))
+
+                summary = collect.collect_face_photos(
+                    base_dir, progress_cb=cb, cancel_event=self._cancel
+                )
+                self._queue.put(("collect_done", summary))
+            except Exception as exc:  # noqa: BLE001
+                self._queue.put(("error", str(exc)))
+
+        self._worker = threading.Thread(target=work, daemon=True)
+        self._worker.start()
+
     def cancel(self) -> None:
         self._cancel.set()
         self.status_lbl.configure(text="キャンセル中…")
@@ -389,6 +617,7 @@ class FacePickerApp(tk.Tk):
             self.progress.configure(maximum=max(total, 1), value=current)
         elif kind == "analyze_done":
             self.results = payload  # type: ignore[assignment]
+            self._recompute_master()
             self._render_rows()
             self._set_busy(False)
             self.rejudge_btn.configure(state="normal")
@@ -401,6 +630,9 @@ class FacePickerApp(tk.Tk):
         elif kind == "undo_done":
             self._set_busy(False)
             self._show_undo_summary(payload)  # type: ignore[arg-type]
+        elif kind == "collect_done":
+            self._set_busy(False)
+            self._show_collect_summary(payload)  # type: ignore[arg-type]
         elif kind == "cancelled":
             self._set_busy(False)
             self.status_lbl.configure(text="キャンセルしました。")
@@ -420,6 +652,8 @@ class FacePickerApp(tk.Tk):
             return [r for r in self.results if r.close_call or r.overridden]
         if mode == FILTER_AUTO:
             return [r for r in self.results if r.status is FolderStatus.AUTO]
+        if mode == FILTER_MASTER_MISSING:
+            return [r for r in self.results if r.master_missing]
         return list(self.results)
 
     def _render_rows(self) -> None:
@@ -439,6 +673,14 @@ class FacePickerApp(tk.Tk):
             self.row_widgets.append(row)
 
     def _on_row_changed(self, _result: FolderResult) -> None:
+        # 顔写真を選び直すと充足状況が変わるため、マスタ照合を取り直す。
+        if self.master_names and self.results:
+            self.master_comparison = master_check.compare(
+                self.master_names, self.results
+            )
+            self._update_master_note()
+            for row in self.row_widgets:
+                row.refresh_header()
         self._report_counts()
 
     def _report_counts(self) -> None:
@@ -495,6 +737,23 @@ class FacePickerApp(tk.Tk):
         else:
             messagebox.showinfo("完了", message)
 
+    def _show_collect_summary(self, summary: dict) -> None:
+        failed = summary.get("failed", [])
+        message = (
+            f"まとめ完了: {summary['collected']} 件\n"
+            f"顔写真なし（スキップ）: {summary['skipped']} 件\n"
+            f"失敗: {len(failed)} 件\n\n"
+            f"まとめ先: {summary.get('dest_dir', '')}"
+        )
+        if summary.get("cancelled"):
+            message += "\n（途中でキャンセルされました。まとめ済みの分は残っています）"
+        self.status_lbl.configure(text="差込用フォルダへのまとめが完了しました。")
+        if failed:
+            detail = "\n".join(f"- {name}: {err}" for name, err in failed[:20])
+            messagebox.showwarning("完了（一部失敗）", message + "\n\n" + detail)
+        else:
+            messagebox.showinfo("完了", message)
+
     def _set_busy(self, busy: bool) -> None:
         state = "disabled" if busy else "normal"
         self.analyze_btn.configure(
@@ -505,6 +764,9 @@ class FacePickerApp(tk.Tk):
         )
         self.rejudge_btn.configure(
             state="disabled" if busy or not self.results else "normal"
+        )
+        self.collect_btn.configure(
+            state="disabled" if busy or not self.base_dir else "normal"
         )
         self.cancel_btn.configure(state="normal" if busy else "disabled")
         if busy:

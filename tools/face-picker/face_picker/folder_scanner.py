@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import List, Optional, Union
 
-from .constants import IMAGE_EXTENSIONS, TARGET_STEM
+from .constants import COLLECT_DIRNAME, IMAGE_EXTENSIONS, TARGET_STEM
 
 PathLike = Union[str, Path]
 
@@ -22,7 +22,9 @@ def list_business_folders(base: PathLike) -> List[Path]:
     """``base`` 直下のサブフォルダを名前順で返す。
 
     ``.`` や ``_`` で始まるフォルダは、隠しフォルダや作業用フォルダと見なして除外する
-    （履歴 JSON を置く場所と衝突させないため）。
+    （履歴 JSON を置く場所と衝突させないため）。まとめ先の ``差込用顔写真`` は
+    ``_`` 始まりではないので名前で明示的に除外する（再解析時に事業者フォルダとして
+    拾わせないため）。
     """
     base_path = Path(base)
     if not base_path.is_dir():
@@ -30,7 +32,9 @@ def list_business_folders(base: PathLike) -> List[Path]:
     folders = [
         p
         for p in base_path.iterdir()
-        if p.is_dir() and not p.name.startswith((".", "_"))
+        if p.is_dir()
+        and not p.name.startswith((".", "_"))
+        and p.name != COLLECT_DIRNAME
     ]
     return sorted(folders, key=lambda p: p.name)
 

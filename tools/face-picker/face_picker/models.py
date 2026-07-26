@@ -75,6 +75,11 @@ class FolderResult:
     overridden: bool = False
     close_call: bool = False
     note: str = ""
+    # 比較マスタ（CSV）との突き合わせ結果。マスタ未読込のあいだは ``None``。
+    #   in_master     … マスタにこの事業者名が載っているか
+    #   master_missing … マスタに載っているのに顔写真が無い（＝画面で強調する対象）
+    in_master: Optional[bool] = None
+    master_missing: bool = False
 
     @property
     def display_name(self) -> str:
@@ -86,6 +91,20 @@ class FolderResult:
         return self.chosen is not None and self.status in (
             FolderStatus.AUTO,
             FolderStatus.UNRESOLVED,
+        )
+
+    @property
+    def has_face_photo(self) -> bool:
+        """この事業者の顔写真が用意できているか。
+
+        マスタ照合で「顔写真あり／不足」を分けるための判定。
+        自動確定・手動選択済み（AUTO かつ ``chosen`` あり）と、既に
+        ``顔写真.*`` がある処理済み（DONE）を「あり」とみなす。
+        未解決（UNRESOLVED）や画像なし（EMPTY）は「不足」。
+        """
+        return self.chosen is not None and self.status in (
+            FolderStatus.AUTO,
+            FolderStatus.DONE,
         )
 
     def choose(self, path: Optional[Path]) -> None:

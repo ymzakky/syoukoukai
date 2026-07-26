@@ -34,6 +34,9 @@ TILE_WIDTH = 156  # タイル 1 枚の占有幅（余白込み）
 SELECTED_COLOR = "#137333"
 UNSELECTED_COLOR = "#cccccc"
 
+# マスタ照合で顔写真が不足している行を強調する色（赤系）。
+MASTER_MISSING_COLOR = "#c5221f"
+
 
 class ScrollableFrame(ttk.Frame):
     """縦スクロール可能な内部フレームを持つコンテナ。"""
@@ -217,6 +220,12 @@ class FolderRow(ttk.Frame):
             self._header, text=f"　{result.display_name}", bg=color, font=("", 10)
         )
         self._name_label.pack(side="left")
+        # マスタ照合で「顔写真なし」と判定された行に付ける強調バッジ。
+        # 通常は空文字で場所だけ確保しておき、refresh_header で出し入れする。
+        self._master_label = tk.Label(
+            self._header, text="", bg=color, font=("", 9, "bold"), fg=MASTER_MISSING_COLOR
+        )
+        self._master_label.pack(side="left", padx=(8, 0))
         self._note_label = tk.Label(self._header, text="", bg=color, font=("", 9))
         self._note_label.pack(side="left", padx=(8, 0))
 
@@ -282,6 +291,14 @@ class FolderRow(ttk.Frame):
         elif result.close_call:
             label += "（僅差・要確認）"
         self._status_label.configure(text=f"● {label}", fg=accent)
+
+        # マスタ照合済みの行だけ、顔写真の充足状況をバッジで示す。
+        if result.master_missing:
+            self._master_label.configure(text="⚠ 顔写真なし（マスタ）")
+        elif result.in_master:
+            self._master_label.configure(text="✓ マスタ照合済", fg="#137333")
+        else:
+            self._master_label.configure(text="", fg=MASTER_MISSING_COLOR)
 
         chosen = result.chosen.name if result.chosen else "未選択"
         count = len(result.images)

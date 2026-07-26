@@ -35,6 +35,16 @@ def test_list_business_folders_missing_dir(tmp_path):
     assert folder_scanner.list_business_folders(tmp_path / "無い") == []
 
 
+def test_list_business_folders_excludes_collect_dir(tmp_path):
+    """まとめ先「差込用顔写真」は事業者フォルダとして拾わないこと。"""
+    from face_picker.constants import COLLECT_DIRNAME
+
+    (tmp_path / "事業者A").mkdir()
+    (tmp_path / COLLECT_DIRNAME).mkdir()
+    names = [p.name for p in folder_scanner.list_business_folders(tmp_path)]
+    assert names == ["事業者A"]
+
+
 def test_list_images_filters_and_sorts(tmp_path):
     folder = tmp_path / "からあげ専門店コッコ"
     _img(folder / "b_02.jpg")

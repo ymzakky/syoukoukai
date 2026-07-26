@@ -618,6 +618,8 @@
       <li><a href="#status">判定結果の見方</a></li>
       <li><a href="#threshold">しきい値の調整</a></li>
       <li><a href="#crop">トリミング（縦4cm×横3cm）</a></li>
+      <li><a href="#collect">差込用フォルダにまとめる</a></li>
+      <li><a href="#master">比較マスタ（CSV）で不足チェック</a></li>
       <li><a href="#undo">元に戻す</a></li>
       <li><a href="#result">実行後の結果</a></li>
       <li><a href="#qa">困ったときは</a></li>
@@ -637,6 +639,12 @@
       <p>
         リネームに続けて、その写真を<strong>身分証明書用の縦4cm×横3cmに切り出します</strong>。
         顔の位置を見て、顔が中央に来るように調整されます（詳しくは<a href="#crop">トリミング</a>）。
+      </p>
+      <p>
+        さらに、リネーム済みの顔写真を <strong>1つのフォルダ（<span class="ui">差込用顔写真</span>）に「事業者名.jpg」で
+        まとめる</strong>ことができ（<a href="#collect">差込用フォルダにまとめる</a>）、
+        出店者一覧の <strong>CSV と突き合わせて、顔写真が足りない事業者を画面で強調</strong>できます
+        （<a href="#master">比較マスタで不足チェック</a>）。
       </p>
       <p>
         実行の履歴とトリミング前の写真はフォルダ内に保存されるため、<strong>実行後でも、アプリを閉じた後でも、
@@ -772,6 +780,14 @@
             <li>トリミングが不要な場合は、画面上部の <span class="ui">顔を中央にトリミング（縦4cm×横3cm）</span> のチェックを外してから実行してください。リネームだけが行われます</li>
           </ul>
         </li>
+        <li>
+          <span class="step-title">差込用フォルダにまとめる</span>
+          <p>リネームまで終わったら、画面下部の <span class="ui">差込用フォルダにまとめる</span> ボタンを押します。各事業者の <span class="ui">顔写真</span> が、対象フォルダの中の <span class="ui">差込用顔写真</span> フォルダに <strong>「事業者名.jpg」</strong> という名前でまとめてコピーされます（詳しくは<a href="#collect">差込用フォルダにまとめる</a>）。</p>
+          <ul>
+            <li>PNG など JPG 以外の写真は、自動的に <strong>JPG に変換</strong>されます</li>
+            <li>元の <span class="ui">顔写真.◯◯</span> はそのまま残ります（コピーなので、元に戻す操作にも影響しません）</li>
+          </ul>
+        </li>
       </ol>
 
       <div class="callout warn">
@@ -889,6 +905,77 @@
         <div class="callout-label">💡 トリミングだけをやめることもできます</div>
         画面上部の <span class="ui">顔を中央にトリミング（縦4cm×横3cm）</span> のチェックを外して実行すると、
         <strong>リネームだけ</strong>が行われ、写真はそのまま残ります。
+      </div>
+    </section>
+
+    <section id="collect">
+      <span class="section-number">まとめ</span>
+      <h2>差込用フォルダにまとめる</h2>
+      <p>
+        <span class="ui">差込用フォルダにまとめる</span> ボタンを押すと、各事業者フォルダの
+        <span class="ui">顔写真.◯◯</span> を、対象フォルダの中に作られる <span class="ui">差込用顔写真</span>
+        フォルダへ <strong>「事業者名.jpg」</strong>という名前でコピーします。
+        Word の差し込み印刷などで、事業者名をたよりに写真を差し込む作業をそのまま行える形に揃えます。
+      </p>
+      <div class="table-wrap">
+        <table class="spec">
+          <tr><th scope="row">まとめ先</th><td>対象フォルダの中の <span class="ui">差込用顔写真</span> フォルダ（無ければ自動で作られます）</td></tr>
+          <tr><th scope="row">ファイル名</th><td>フォルダ名（＝事業者名）を使った <strong>「事業者名.jpg」</strong></td></tr>
+          <tr><th scope="row">拡張子</th><td>すべて <strong>.jpg</strong> に統一。PNG などは <strong>JPG に変換</strong>します（すでに JPG のものは画質を保つため変換せずそのままコピー）</td></tr>
+          <tr><th scope="row">元の写真</th><td>各フォルダの <span class="ui">顔写真.◯◯</span> は<strong>そのまま残ります</strong>（コピーなので <span class="ui">元に戻す</span> にも影響しません）</td></tr>
+        </table>
+      </div>
+      <ul>
+        <li>顔写真がまだ無いフォルダは、自動的に<strong>スキップ</strong>されます</li>
+        <li>顔写真を選び直してから<strong>もう一度まとめると</strong>、まとめ先が最新の1枚に更新されます（同名で上書き）</li>
+        <li>完了すると「まとめ完了：◯件 / 顔写真なし（スキップ）：◯件 / 失敗：◯件」と、まとめ先の場所が表示されます</li>
+      </ul>
+      <div class="callout important">
+        <div class="callout-label">💡 まず「リネームを実行」してからまとめてください</div>
+        まとめる対象は、リネーム後の <span class="ui">顔写真.◯◯</span> です。先にリネーム（必要ならトリミング）まで
+        済ませてから <span class="ui">差込用フォルダにまとめる</span> を押すのがおすすめです。
+      </div>
+    </section>
+
+    <section id="master">
+      <span class="section-number">照合</span>
+      <h2>比較マスタ（CSV）で不足チェック</h2>
+      <p>
+        出店者の一覧（事業者名のマスタ）を CSV で読み込むと、<strong>顔写真が用意できていない事業者を
+        画面上で赤く強調</strong>します。写真の提出漏れや取り込み漏れを見つけるための機能です。
+      </p>
+      <ol class="steps">
+        <li>
+          <span class="step-title">比較マスタCSVを選ぶ</span>
+          <p><span class="ui">比較マスタCSVを選ぶ</span> ボタンを押し、事業者名の一覧が入った CSV を選びます。Excel から「CSV（カンマ区切り）」で保存したファイルで構いません。</p>
+        </li>
+        <li>
+          <span class="step-title">照合する列を選ぶ</span>
+          <p>ボタンの右の <span class="ui">照合列</span> で、事業者名が入っている列を選びます。「事業者名」「店舗名」などの見出しがあれば<strong>自動で推測</strong>します。1行目が見出しでない場合は <span class="ui">1行目は見出し</span> のチェックを外してください。</p>
+        </li>
+        <li>
+          <span class="step-title">不足を確認する</span>
+          <p>解析済みの一覧に、次の印が付きます。</p>
+        </li>
+      </ol>
+      <div class="table-wrap">
+        <table class="spec">
+          <tr><th scope="row"><span class="ui">⚠ 顔写真なし（マスタ）</span></th><td>マスタに載っているのに、その事業者の顔写真がまだ用意できていない行です（赤いバッジ）。<strong>対応が必要な事業者</strong>です。</td></tr>
+          <tr><th scope="row"><span class="ui">✓ マスタ照合済</span></th><td>マスタに載っていて、顔写真も用意できている行です。</td></tr>
+          <tr><th scope="row">フォルダが見つからない</th><td>マスタにあるのに、対応するフォルダ自体が無い事業者です。行が作れないため、画面上部の要約欄に名前を一覧表示します。</td></tr>
+        </table>
+      </div>
+      <ul>
+        <li>画面上部に <span class="ui">マスタ ◯件 / 顔写真あり ◯ / 不足 ◯</span> の件数が表示されます</li>
+        <li><span class="ui">表示:</span> を <span class="ui">顔写真不足のみ</span> に切り替えると、対応が必要な行だけを並べられます</li>
+        <li>顔写真を選び直すと、不足の判定は<strong>その場で更新</strong>されます</li>
+        <li>マスタを使うのをやめたいときは <span class="ui">マスタを外す</span> を押します</li>
+      </ul>
+      <div class="callout important">
+        <div class="callout-label">💡 名前の全角・半角や空白のちがいは自動で吸収します</div>
+        「ＡＢＣ 商店」と「abc商店」のような表記のゆれは、そろえてから照合します。ただし
+        <strong>大きく違う名前どうしは一致しません</strong>（似ている名前を推測でつなぐ機能はありません）。
+        一致しない場合は、マスタとフォルダの名前を見直してください。
       </div>
     </section>
 
