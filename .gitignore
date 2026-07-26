@@ -10,3 +10,5 @@ tools/face-picker/dist_portable/
 tools/face-picker/sample_data/
 tools/store-sorter/.venv/
 tools/store-sorter/sample_data/
+tools/sample_data/
+tools/scripts/__pycache__/
