@@ -3,13 +3,16 @@ _プロジェクトナレッジ.md
 受領資料/
 受領資料.code-workspace
 受領資料20260625/
+
+# ツールの仮想環境・生成物・動作確認用データ
 tools/store-sorter/.venv/
 tools/store-sorter/sample_data/
 tools/face-picker/.venv/
 tools/face-picker/build/
 tools/face-picker/dist_portable/
-tools/face-picker/face_picker/__pycache__/
 tools/face-picker/sample_data/
-tools/face-picker/tests/
+tools/face-picker/face_picker/__pycache__/
 tools/face-picker/scripts/__pycache__/
+tools/sample_data/
+tools/scripts/__pycache__/
 *.exe
