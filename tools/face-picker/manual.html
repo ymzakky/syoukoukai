@@ -619,7 +619,7 @@
       <li><a href="#threshold">しきい値の調整</a></li>
       <li><a href="#crop">トリミング（縦4cm×横3cm）</a></li>
       <li><a href="#collect">差込用フォルダにまとめる</a></li>
-      <li><a href="#master">比較マスタ（CSV）で不足チェック</a></li>
+      <li><a href="#master">比較マスタ（Excel）で不足チェック</a></li>
       <li><a href="#undo">元に戻す</a></li>
       <li><a href="#result">実行後の結果</a></li>
       <li><a href="#qa">困ったときは</a></li>
@@ -643,7 +643,7 @@
       <p>
         さらに、リネーム済みの顔写真を <strong>1つのフォルダ（<span class="ui">差込用顔写真</span>）に「事業者名.jpg」で
         まとめる</strong>ことができ（<a href="#collect">差込用フォルダにまとめる</a>）、
-        出店者一覧の <strong>CSV と突き合わせて、顔写真が足りない事業者を画面で強調</strong>できます
+        出店者一覧の <strong>Excel と突き合わせて、顔写真が足りない事業者を画面で強調</strong>できます
         （<a href="#master">比較マスタで不足チェック</a>）。
       </p>
       <p>
@@ -939,19 +939,23 @@
 
     <section id="master">
       <span class="section-number">照合</span>
-      <h2>比較マスタ（CSV）で不足チェック</h2>
+      <h2>比較マスタ（Excel）で不足チェック</h2>
       <p>
-        出店者の一覧（事業者名のマスタ）を CSV で読み込むと、<strong>顔写真が用意できていない事業者を
+        出店者の一覧（事業者名のマスタ）を Excel で読み込むと、<strong>顔写真が用意できていない事業者を
         画面上で赤く強調</strong>します。写真の提出漏れや取り込み漏れを見つけるための機能です。
       </p>
       <ol class="steps">
         <li>
-          <span class="step-title">比較マスタCSVを選ぶ</span>
-          <p><span class="ui">比較マスタCSVを選ぶ</span> ボタンを押し、事業者名の一覧が入った CSV を選びます。Excel から「CSV（カンマ区切り）」で保存したファイルで構いません。</p>
+          <span class="step-title">比較マスタExcelを選ぶ</span>
+          <p><span class="ui">比較マスタExcelを選ぶ</span> ボタンを押し、事業者名の一覧が入った Excel ファイル（<code>.xlsx</code> / <code>.xlsm</code>）を選びます。<strong>Excel のまま読めるので、CSV に保存し直す必要はありません。</strong></p>
+        </li>
+        <li>
+          <span class="step-title">シートを選ぶ</span>
+          <p>ブックに複数のシートがある場合は、ボタンの右の <span class="ui">シート</span> で事業者一覧が入っているシートを選びます。最初は<strong>先頭のシート</strong>が選ばれています。</p>
         </li>
         <li>
           <span class="step-title">照合する列を選ぶ</span>
-          <p>ボタンの右の <span class="ui">照合列</span> で、事業者名が入っている列を選びます。「事業者名」「店舗名」などの見出しがあれば<strong>自動で推測</strong>します。1行目が見出しでない場合は <span class="ui">1行目は見出し</span> のチェックを外してください。</p>
+          <p><span class="ui">照合列</span> で、事業者名が入っている列を選びます。「事業者名」「店舗名」などの見出しがあれば<strong>自動で推測</strong>します。1行目が見出しでない場合は <span class="ui">1行目は見出し</span> のチェックを外してください。</p>
         </li>
         <li>
           <span class="step-title">不足を確認する</span>
@@ -971,6 +975,12 @@
         <li>顔写真を選び直すと、不足の判定は<strong>その場で更新</strong>されます</li>
         <li>マスタを使うのをやめたいときは <span class="ui">マスタを外す</span> を押します</li>
       </ul>
+      <div class="callout important">
+        <div class="callout-label">⚠ 古い形式の <code>.xls</code> は読めません</div>
+        拡張子が <code>.xls</code>（Excel 2003 以前の形式）のファイルは開けません。Excel で開いて
+        <strong>「名前を付けて保存」→ 形式を <code>.xlsx</code></strong> にしてから読み込んでください。
+        なお、以前この機能で使っていた <code>.csv</code> のマスタも引き続き読み込めます。
+      </div>
       <div class="callout important">
         <div class="callout-label">💡 名前の全角・半角や空白のちがいは自動で吸収します</div>
         「ＡＢＣ 商店」と「abc商店」のような表記のゆれは、そろえてから照合します。ただし

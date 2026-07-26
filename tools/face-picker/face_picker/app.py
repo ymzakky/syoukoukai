@@ -52,8 +52,9 @@ class FacePickerApp(tk.Tk):
         self.row_widgets: List[FolderRow] = []
         self.cache = ThumbnailCache()
 
-        # 比較マスタ（CSV）関連の状態
+        # 比較マスタ（Excel）関連の状態
         self.master_path: Optional[Path] = None
+        self.master_sheet: Optional[str] = None
         self.master_names: List[str] = []
         self.master_comparison: Optional[master_check.MasterComparison] = None
 
@@ -139,14 +140,24 @@ class FacePickerApp(tk.Tk):
         filter_combo.pack(side="left")
         filter_combo.bind("<<ComboboxSelected>>", lambda _e: self._render_rows())
 
-        # --- 比較マスタ（CSV） ---
+        # --- 比較マスタ（Excel） ---
         master = ttk.Frame(self)
         master.pack(fill="x", **pad)
         ttk.Button(
-            master, text="比較マスタCSVを選ぶ", command=self.choose_master
+            master, text="比較マスタExcelを選ぶ", command=self.choose_master
         ).pack(side="left")
         self.master_lbl = ttk.Label(master, text="（未選択）")
         self.master_lbl.pack(side="left", padx=8)
+        # シート選択。CSV を選んだときは選択肢が無いので無効のままにする。
+        ttk.Label(master, text="シート:").pack(side="left", padx=(8, 2))
+        self.master_sheet_var = tk.StringVar()
+        self.master_sheet_combo = ttk.Combobox(
+            master, textvariable=self.master_sheet_var, width=16, state="disabled"
+        )
+        self.master_sheet_combo.pack(side="left")
+        self.master_sheet_combo.bind(
+            "<<ComboboxSelected>>", lambda _e: self._on_sheet_changed()
+        )
         ttk.Label(master, text="照合列:").pack(side="left", padx=(8, 2))
         self.master_col_var = tk.StringVar()
         self.master_col_combo = ttk.Combobox(
@@ -266,22 +277,57 @@ class FacePickerApp(tk.Tk):
         )
 
     # ------------------------------------------------------------------
-    # 比較マスタ（CSV）
+    # 比較マスタ（Excel）
     # ------------------------------------------------------------------
     def choose_master(self) -> None:
-        """比較マスタ CSV を選び、照合列を推測してから突き合わせる。"""
+        """比較マスタ Excel を選び、シートと照合列を決めてから突き合わせる。"""
         path = filedialog.askopenfilename(
-            title="比較マスタ（CSV）を選択",
-            filetypes=[("CSV", "*.csv"), ("すべて", "*.*")],
+            title="比較マスタ（Excel）を選択",
+            filetypes=[
+                ("Excel", "*.xlsx *.xlsm"),
+                ("CSV", "*.csv"),
+                ("すべて", "*.*"),
+            ],
         )
         if not path:
             return
         self.master_path = Path(path)
+
+        # シート一覧を先に読む（CSV なら空リストが返る）
         try:
-            heads = master_check.headers(self.master_path)
+            sheets = master_check.sheet_names(self.master_path)
         except Exception as exc:  # noqa: BLE001
-            messagebox.showerror("エラー", f"CSV を読み込めませんでした:\n{exc}")
+            messagebox.showerror("エラー", f"Excel を読み込めませんでした:\n{exc}")
+            self.master_path = None
             return
+
+        if sheets:
+            self.master_sheet = sheets[0]
+            self.master_sheet_combo.configure(values=sheets, state="readonly")
+            self.master_sheet_combo.current(0)
+        else:
+            self.master_sheet = None
+            self.master_sheet_combo.configure(values=[], state="disabled")
+            self.master_sheet_var.set("")
+
+        self.master_lbl.configure(text=self.master_path.name)
+        self.master_clear_btn.configure(state="normal")
+        if not self._load_master_columns():
+            return
+        self._apply_master()
+
+    def _load_master_columns(self) -> bool:
+        """選択中のシートの見出しを読み、照合列の選択肢を作り直す。
+
+        読み込めたら True。失敗したらエラーを見せて False を返す。
+        """
+        if not self.master_path:
+            return False
+        try:
+            heads = master_check.headers(self.master_path, self.master_sheet)
+        except Exception as exc:  # noqa: BLE001
+            messagebox.showerror("エラー", f"マスタを読み込めませんでした:\n{exc}")
+            return False
 
         labels = [
             f"{i + 1}: {h}" if h else f"{i + 1}: (無題列)" for i, h in enumerate(heads)
@@ -289,17 +335,29 @@ class FacePickerApp(tk.Tk):
         self.master_col_combo.configure(values=labels)
         if labels:
             self.master_col_combo.current(master_check.guess_name_column(heads))
-        self.master_lbl.configure(text=self.master_path.name)
-        self.master_clear_btn.configure(state="normal")
-        self._apply_master()
+        else:
+            self.master_col_var.set("")
+        return True
+
+    def _on_sheet_changed(self) -> None:
+        """シートを切り替えたら、その見出しで照合列を選び直して再照合する。"""
+        sheet = self.master_sheet_var.get()
+        if not sheet or sheet == self.master_sheet:
+            return
+        self.master_sheet = sheet
+        if self._load_master_columns():
+            self._apply_master()
 
     def clear_master(self) -> None:
         """マスタ照合を解除し、ハイライトを消す。"""
         self.master_path = None
+        self.master_sheet = None
         self.master_names = []
         self.master_comparison = None
         self.master_col_combo.configure(values=[])
         self.master_col_var.set("")
+        self.master_sheet_combo.configure(values=[], state="disabled")
+        self.master_sheet_var.set("")
         self.master_lbl.configure(text="（未選択）")
         self.master_clear_btn.configure(state="disabled")
         self.master_note_lbl.configure(text="")
@@ -326,7 +384,10 @@ class FacePickerApp(tk.Tk):
             return
         try:
             names = master_check.read_master_names(
-                self.master_path, col, has_header=self.master_header_var.get()
+                self.master_path,
+                col,
+                has_header=self.master_header_var.get(),
+                sheet=self.master_sheet,
             )
         except Exception as exc:  # noqa: BLE001
             messagebox.showerror("エラー", f"マスタを読み込めませんでした:\n{exc}")

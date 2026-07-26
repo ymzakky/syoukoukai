@@ -21,6 +21,9 @@ a = Analysis(
     datas=cascade_datas,
     hiddenimports=[
         'PIL._tkinter_finder',
+        # 比較マスタ（Excel）読み込み。master_check 内で遅延 import しているため
+        # PyInstaller の静的解析だけでは拾えないことがある。明示して取りこぼしを防ぐ。
+        'openpyxl',
     ],
     hookspath=[],
     hooksconfig={},

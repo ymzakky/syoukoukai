@@ -1,15 +1,33 @@
-"""master_check のテスト（CSV 読み込み・文字コード・突き合わせ）。
+"""master_check のテスト（Excel/CSV 読み込み・突き合わせ）。
 
 【ゲート】GUI なしで「マスタと突き合わせ、顔写真が不足している事業者を
-正しく洗い出せる」ことをここで保証する。
+正しく洗い出せる」ことをここで保証する。マスタは Excel が既定で、CSV は
+過去に書き出したファイル向けの後方互換として読めることを確認する。
 """
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Optional, Sequence
+
+from openpyxl import Workbook
 
 from face_picker import master_check
 from face_picker.models import FolderResult, FolderStatus
+
+
+def _write_xlsx(
+    path: Path, rows: Sequence[Sequence[object]], sheet: Optional[str] = None
+) -> Path:
+    """行の並びから .xlsx を作る。``sheet`` を渡すとシート名を付ける。"""
+    workbook = Workbook()
+    worksheet = workbook.active
+    if sheet:
+        worksheet.title = sheet
+    for row in rows:
+        worksheet.append(list(row))
+    workbook.save(path)
+    return path
 
 
 def _write_csv(path: Path, text: str, encoding: str = "utf-8") -> Path:
@@ -41,7 +59,102 @@ def test_normalize_none():
 
 
 # ------------------------------------------------------------------
-# CSV 読み込み
+# Excel 読み込み
+# ------------------------------------------------------------------
+
+
+def test_read_rows_xlsx(tmp_path):
+    book = _write_xlsx(
+        tmp_path / "m.xlsx", [["事業者名", "担当"], ["からあげコッコ", "山田"]]
+    )
+    rows = master_check.read_rows(book)
+    assert rows[0] == ["事業者名", "担当"]
+    assert rows[1] == ["からあげコッコ", "山田"]
+
+
+def test_read_rows_xlsx_numbers_are_not_floats(tmp_path):
+    """整数のセルが 1.0 のような表記にならないこと。"""
+    book = _write_xlsx(tmp_path / "m.xlsx", [["番号", "事業者名"], [1, "コッコ"]])
+    rows = master_check.read_rows(book)
+    assert rows[1] == ["1", "コッコ"]
+
+
+def test_read_rows_xlsx_empty_cells_become_blank(tmp_path):
+    """空セルは空文字になり、行の途中の空欄で列がずれないこと。"""
+    book = _write_xlsx(
+        tmp_path / "m.xlsx", [["番号", "事業者名", "住所"], [1, None, "東京"]]
+    )
+    rows = master_check.read_rows(book)
+    assert rows[1] == ["1", "", "東京"]
+
+
+def test_read_rows_xlsx_drops_trailing_blank_rows(tmp_path):
+    """末尾の空行を落とすこと（Excel は書式だけの行を持ち回ることがある）。"""
+    book = _write_xlsx(
+        tmp_path / "m.xlsx",
+        [["事業者名"], ["コッコ"], [None], [None]],
+    )
+    rows = master_check.read_rows(book)
+    assert rows == [["事業者名"], ["コッコ"]]
+
+
+def test_read_rows_xlsx_uses_active_sheet_by_default(tmp_path):
+    book = _write_xlsx(tmp_path / "m.xlsx", [["事業者名"], ["コッコ"]], sheet="出店者")
+    assert master_check.read_rows(book)[1] == ["コッコ"]
+
+
+def test_read_rows_xlsx_named_sheet(tmp_path):
+    """シート名を指定して、そのシートを読めること。"""
+    workbook = Workbook()
+    first = workbook.active
+    first.title = "説明"
+    first.append(["このシートは説明用"])
+    second = workbook.create_sheet("出店者一覧")
+    second.append(["事業者名"])
+    second.append(["けんちん汁の会"])
+    path = tmp_path / "m.xlsx"
+    workbook.save(path)
+
+    rows = master_check.read_rows(path, sheet="出店者一覧")
+    assert rows[1] == ["けんちん汁の会"]
+    # シート名を省略したらアクティブシート（＝1 枚目）を読む
+    assert master_check.read_rows(path)[0] == ["このシートは説明用"]
+
+
+def test_read_rows_xlsx_unknown_sheet(tmp_path):
+    book = _write_xlsx(tmp_path / "m.xlsx", [["事業者名"], ["コッコ"]])
+    try:
+        master_check.read_rows(book, sheet="無いシート")
+    except ValueError as exc:
+        assert "無いシート" in str(exc)
+    else:  # pragma: no cover - 失敗時のみ
+        raise AssertionError("存在しないシート名はエラーになること")
+
+
+def test_sheet_names(tmp_path):
+    workbook = Workbook()
+    workbook.active.title = "説明"
+    workbook.create_sheet("出店者一覧")
+    path = tmp_path / "m.xlsx"
+    workbook.save(path)
+    assert master_check.sheet_names(path) == ["説明", "出店者一覧"]
+
+
+def test_sheet_names_csv_is_empty(tmp_path):
+    """CSV にはシートが無いので空リストを返すこと。"""
+    csv = _write_csv(tmp_path / "m.csv", "事業者名\nコッコ\n")
+    assert master_check.sheet_names(csv) == []
+
+
+def test_headers_xlsx(tmp_path):
+    book = _write_xlsx(
+        tmp_path / "m.xlsx", [["番号", "事業者名", "住所"], [1, "コッコ", "東京"]]
+    )
+    assert master_check.headers(book) == ["番号", "事業者名", "住所"]
+
+
+# ------------------------------------------------------------------
+# CSV 読み込み（後方互換）
 # ------------------------------------------------------------------
 
 
@@ -83,6 +196,40 @@ def test_guess_name_column():
 # ------------------------------------------------------------------
 # マスタ名の抽出
 # ------------------------------------------------------------------
+
+
+def test_read_master_names_xlsx(tmp_path):
+    book = _write_xlsx(
+        tmp_path / "m.xlsx",
+        [
+            ["番号", "事業者名"],
+            [1, "からあげコッコ"],
+            [2, "けんちん汁の会"],
+            [3, "とうもろこし天ぷら"],
+        ],
+    )
+    names = master_check.read_master_names(book, 1)
+    assert names == ["からあげコッコ", "けんちん汁の会", "とうもろこし天ぷら"]
+
+
+def test_read_master_names_xlsx_dedup_and_skip_empty(tmp_path):
+    book = _write_xlsx(
+        tmp_path / "m.xlsx",
+        [["事業者名"], ["コッコ"], [None], ["コッコ"], ["　"], ["けんちん"]],
+    )
+    assert master_check.read_master_names(book, 0) == ["コッコ", "けんちん"]
+
+
+def test_read_master_names_xlsx_named_sheet(tmp_path):
+    workbook = Workbook()
+    workbook.active.title = "説明"
+    sheet = workbook.create_sheet("出店者一覧")
+    sheet.append(["事業者名"])
+    sheet.append(["コッコ"])
+    path = tmp_path / "m.xlsx"
+    workbook.save(path)
+
+    assert master_check.read_master_names(path, 0, sheet="出店者一覧") == ["コッコ"]
 
 
 def test_read_master_names_basic(tmp_path):

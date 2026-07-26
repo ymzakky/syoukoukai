@@ -1,7 +1,8 @@
-"""比較対象マスタ（CSV）との突き合わせ（GUI 非依存）。
+"""比較対象マスタ（Excel）との突き合わせ（GUI 非依存）。
 
-CSV から事業者名の一覧を読み込み、対象フォルダ（＝各事業者）と突き合わせて、
-顔写真が不足している事業者を洗い出す。結果は 3 つに分かれる。
+Excel ブック（.xlsx/.xlsm）から事業者名の一覧を読み込み、対象フォルダ
+（＝各事業者）と突き合わせて、顔写真が不足している事業者を洗い出す。
+結果は 3 つに分かれる。
 
 - **顔写真あり**: マスタに載っていて、フォルダに顔写真が用意できている。
 - **不足（フォルダあり）**: フォルダはあるが顔写真が選べていない（要手動・画像なし）。
@@ -12,8 +13,11 @@ matching.normalize と同じ規則）。store-sorter が同じマスタからフ
 作っているため、表記ゆらぎは軽微という前提で完全一致のみを見る
 （あいまい照合＝rapidfuzz は導入しない）。
 
-CSV の文字コードは Excel 由来の cp932（Shift-JIS）と UTF-8 が混在するため、
-BOM 付き UTF-8 → cp932 → UTF-8 の順に試して最初に読めたものを使う。
+マスタは Excel で配布・更新されるため、Excel ブックをそのまま読むのが既定。
+拡張子が .csv のときだけ CSV として読む（過去に書き出した CSV も引き続き
+使えるようにするための後方互換）。CSV の文字コードは Excel 由来の cp932
+（Shift-JIS）と UTF-8 が混在するため、BOM 付き UTF-8 → cp932 → UTF-8 の順に
+試して最初に読めたものを使う。
 """
 
 from __future__ import annotations
@@ -32,6 +36,10 @@ PathLike = Union[str, Path]
 # 文字コードの試行順。BOM 付き UTF-8 を最優先で判定できるよう utf-8-sig を先に置く。
 _ENCODINGS = ("utf-8-sig", "cp932", "utf-8")
 
+# Excel として読む拡張子。.xls（旧形式）は openpyxl では読めないため含めない。
+EXCEL_SUFFIXES = (".xlsx", ".xlsm")
+CSV_SUFFIXES = (".csv",)
+
 
 def normalize(text: object) -> str:
     """照合用に文字列を正規化する（NFKC・空白除去・小文字化）。"""
@@ -42,13 +50,13 @@ def normalize(text: object) -> str:
     return normalized.strip().lower()
 
 
-def read_rows(path: PathLike) -> List[List[str]]:
+def _read_csv_rows(path: Path) -> List[List[str]]:
     """CSV を 2 次元リストとして読み込む（文字コードは自動判定）。
 
     どの文字コードでも読めなかった場合は、置換つき UTF-8 で読む（文字化けは
     するが、行数・列構造は保たれるため列選択の助けにはなる）。
     """
-    raw = Path(path).read_bytes()
+    raw = path.read_bytes()
     text: Optional[str] = None
     for encoding in _ENCODINGS:
         try:
@@ -63,9 +71,90 @@ def read_rows(path: PathLike) -> List[List[str]]:
     return [list(row) for row in reader]
 
 
-def headers(path: PathLike) -> List[str]:
+def _read_excel_rows(path: Path, sheet: Optional[str] = None) -> List[List[str]]:
+    """Excel ブックの 1 シートを 2 次元リストとして読み込む。
+
+    ``sheet`` を省略したときはアクティブシート（＝Excel で保存したときに
+    開いていたシート）を使う。数式は計算結果（``data_only``）で読む。日付や
+    数値は文字列に直し、末尾の空セルだけの行は落とす。
+    """
+    try:
+        from openpyxl import load_workbook
+    except ImportError as exc:  # pragma: no cover - 環境依存
+        raise RuntimeError(
+            "Excel を読むには openpyxl が必要です。"
+            "`pip install openpyxl` を実行してください。"
+        ) from exc
+
+    # read_only + data_only: 大きなブックでも軽く、数式はキャッシュ値で読む。
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    try:
+        if sheet is not None:
+            if sheet not in workbook.sheetnames:
+                raise ValueError(f"シート「{sheet}」が見つかりません")
+            worksheet = workbook[sheet]
+        else:
+            worksheet = workbook.active
+
+        rows: List[List[str]] = []
+        for row in worksheet.iter_rows(values_only=True):
+            cells = [_cell_to_text(v) for v in row]
+            # 右端の空セルを削って、CSV 読み込みと同じ見た目の行にそろえる
+            while cells and not cells[-1]:
+                cells.pop()
+            rows.append(cells)
+    finally:
+        workbook.close()
+
+    # 末尾の空行を落とす（Excel は書式だけの行を持ち回ることがある）
+    while rows and not any(rows[-1]):
+        rows.pop()
+    return rows
+
+
+def _cell_to_text(value: object) -> str:
+    """セルの値を照合用の文字列に直す。
+
+    ``123.0`` のような「小数点以下が無い浮動小数」は Excel 上の見た目どおり
+    ``123`` にする（事業者番号などが ``1.0`` になるのを防ぐ）。
+    """
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def sheet_names(path: PathLike) -> List[str]:
+    """Excel ブックのシート名一覧を返す。CSV のときは空リスト。"""
+    target = Path(path)
+    if target.suffix.lower() not in EXCEL_SUFFIXES:
+        return []
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(target, read_only=True, data_only=True)
+    try:
+        return list(workbook.sheetnames)
+    finally:
+        workbook.close()
+
+
+def read_rows(path: PathLike, sheet: Optional[str] = None) -> List[List[str]]:
+    """マスタを 2 次元リストとして読み込む。
+
+    拡張子が .csv のときだけ CSV として読み、それ以外は Excel として読む
+    （拡張子なしで渡された場合も Excel として扱う）。``sheet`` は Excel の
+    ときだけ意味を持ち、省略時はアクティブシートを読む。
+    """
+    target = Path(path)
+    if target.suffix.lower() in CSV_SUFFIXES:
+        return _read_csv_rows(target)
+    return _read_excel_rows(target, sheet)
+
+
+def headers(path: PathLike, sheet: Optional[str] = None) -> List[str]:
     """1 行目（見出し行）を返す。空なら空リスト。"""
-    rows = read_rows(path)
+    rows = read_rows(path, sheet)
     return [c.strip() for c in rows[0]] if rows else []
 
 
@@ -84,14 +173,17 @@ def guess_name_column(header_row: Sequence[str]) -> int:
 
 
 def read_master_names(
-    path: PathLike, column_index: int, has_header: bool = True
+    path: PathLike,
+    column_index: int,
+    has_header: bool = True,
+    sheet: Optional[str] = None,
 ) -> List[str]:
     """指定列（0 始まり）から事業者名の一覧を返す。
 
     空セルを除外し、重複を出現順を保って取り除く。``has_header`` が真なら
     先頭行を見出しとして読み飛ばす。
     """
-    rows = read_rows(path)
+    rows = read_rows(path, sheet)
     if has_header:
         rows = rows[1:]
 
