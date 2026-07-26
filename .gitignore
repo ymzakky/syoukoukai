@@ -5,3 +5,11 @@ _プロジェクトナレッジ.md
 受領資料20260625/
 tools/store-sorter/.venv/
 tools/store-sorter/sample_data/
+tools/face-picker/.venv/
+tools/face-picker/build/
+tools/face-picker/dist_portable/
+tools/face-picker/face_picker/__pycache__/
+tools/face-picker/sample_data/
+tools/face-picker/tests/
+tools/face-picker/scripts/__pycache__/
+*.exe
