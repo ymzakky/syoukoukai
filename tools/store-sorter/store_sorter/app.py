@@ -12,7 +12,7 @@ from typing import List, Optional
 from . import excel_loader, file_ops, file_scanner, matching
 from .models import MatchRow, Status
 from .thumbnails import ThumbnailCache
-from .widgets import RowWidget, ScrollableFrame
+from .widgets import DANGER_COLOR, MUTED_COLOR, RowWidget, ScrollableFrame
 
 POLL_INTERVAL_MS = 80
 
@@ -45,88 +45,146 @@ class SorterApp(tk.Tk):
     # ------------------------------------------------------------------
     # UI 構築
     # ------------------------------------------------------------------
+    def _setup_styles(self) -> None:
+        """名前付き ttk スタイルを用意する（テーマ自体は既定のまま）。
+
+        色は widgets.py の配色定数と揃える。テーマによっては ``configure`` の
+        ``foreground`` が効かないことがあるので ``map`` でも指定しておく。
+        """
+        style = ttk.Style(self)
+        style.configure("Step.TLabelframe.Label", font=("", 10, "bold"))
+        style.configure("Accent.TButton", font=("", 10, "bold"))
+        style.configure("Danger.TButton", foreground=DANGER_COLOR)
+        style.map("Danger.TButton", foreground=[("!disabled", DANGER_COLOR)])
+        style.configure("Muted.TButton", foreground=MUTED_COLOR)
+        style.map("Muted.TButton", foreground=[("!disabled", MUTED_COLOR)])
+        style.configure("Hint.TLabel", foreground=MUTED_COLOR, font=("", 9))
+
     def _build_ui(self) -> None:
+        """押す順に上から ①〜④ を並べ、やり直し・中断は最下部にまとめる。"""
+        self._setup_styles()
         pad = {"padx": 6, "pady": 4}
+        inner_pad = {"padx": 8, "pady": 4}
 
-        # --- ツールバー ---
-        toolbar = ttk.Frame(self)
-        toolbar.pack(fill="x", **pad)
-
-        ttk.Button(toolbar, text="Excel を開く", command=self.open_excel).pack(
-            side="left"
+        # --- ① Excel マスターを開く ---
+        step1 = ttk.Labelframe(
+            self,
+            text=" ① Excel マスターを開く ― 店舗名の一覧と、振り分け先フォルダを決めます ",
+            style="Step.TLabelframe",
         )
-        ttk.Label(toolbar, text="シート:").pack(side="left", padx=(12, 2))
+        step1.pack(fill="x", **pad)
+        row1 = ttk.Frame(step1)
+        row1.pack(fill="x", **inner_pad)
+        ttk.Button(
+            row1, text="Excel を開く", command=self.open_excel, style="Accent.TButton"
+        ).pack(side="left")
+        ttk.Label(row1, text="シート:").pack(side="left", padx=(16, 2))
         self.sheet_var = tk.StringVar()
         self.sheet_combo = ttk.Combobox(
-            toolbar, textvariable=self.sheet_var, width=16, state="readonly"
+            row1, textvariable=self.sheet_var, width=16, state="readonly"
         )
         self.sheet_combo.pack(side="left")
         self.sheet_combo.bind("<<ComboboxSelected>>", lambda _e: self._reload_headers())
 
-        ttk.Label(toolbar, text="照合する列:").pack(side="left", padx=(12, 2))
+        ttk.Label(row1, text="照合する列:").pack(side="left", padx=(16, 2))
         self.column_var = tk.StringVar()
         self.column_combo = ttk.Combobox(
-            toolbar, textvariable=self.column_var, width=28, state="readonly"
+            row1, textvariable=self.column_var, width=28, state="readonly"
         )
         self.column_combo.pack(side="left")
 
-        self.analyze_btn = ttk.Button(
-            toolbar, text="解析開始", command=self.analyze, state="disabled"
+        # --- ② 解析開始 ---
+        step2 = ttk.Labelframe(
+            self,
+            text=" ② 解析開始 ― ファイル名から店舗名を取り出し、マスターと照合します ",
+            style="Step.TLabelframe",
         )
-        self.analyze_btn.pack(side="left", padx=(12, 0))
+        step2.pack(fill="x", **pad)
+        row2 = ttk.Frame(step2)
+        row2.pack(fill="x", **inner_pad)
+        self.analyze_btn = ttk.Button(
+            row2, text="解析開始", command=self.analyze, state="disabled",
+            style="Accent.TButton",
+        )
+        self.analyze_btn.pack(side="left")
+        self.progress = ttk.Progressbar(row2, mode="determinate", length=240)
+        self.progress.pack(side="left", padx=(16, 8))
+        self.status_lbl = ttk.Label(row2, text="Excel を開いてください。")
+        self.status_lbl.pack(side="left")
 
-        # --- しきい値 ---
-        thr = ttk.Frame(self)
-        thr.pack(fill="x", **pad)
-        ttk.Label(thr, text="確定しきい値:").pack(side="left")
+        # ④ とやり直し行は先に下端へ確保しておく。後から pack すると、
+        # ウィンドウが小さいときに一覧に押し出されて潰れてしまう。
+        # （見た目の並びは ③ → ④ → 区切り線 → やり直し行 のまま）
+
+        # --- やり直し・中断（イレギュラー操作） ---
+        # 再分類は手入力を初期値に戻してしまうため、主要操作から切り離してここに置く。
+        extra = ttk.Frame(self)
+        extra.pack(side="bottom", fill="x", **pad)
+        ttk.Separator(self, orient="horizontal").pack(
+            side="bottom", fill="x", padx=6, pady=(6, 0)
+        )
+
+        # --- ④ 振り分け実行 ---
+        step4 = ttk.Labelframe(
+            self,
+            text=" ④ 振り分け実行 ― 店舗名のフォルダを作って画像を移動します ",
+            style="Step.TLabelframe",
+        )
+        step4.pack(side="bottom", fill="x", **pad)
+        row4 = ttk.Frame(step4)
+        row4.pack(fill="x", **inner_pad)
+        self.execute_btn = ttk.Button(
+            row4, text="振り分け実行（OK）", command=self.execute_move,
+            state="disabled", style="Accent.TButton",
+        )
+        self.execute_btn.pack(side="left")
+
+        # --- ③ 結果を確認・修正する（一覧を含むので唯一の伸縮枠） ---
+        step3 = ttk.Labelframe(
+            self,
+            text=" ③ 結果を確認・修正する ― フォルダ名を確認し、違えば入力し直します ",
+            style="Step.TLabelframe",
+        )
+        step3.pack(fill="both", expand=True, **pad)
+        self.summary_lbl = ttk.Label(step3, text="")
+        self.summary_lbl.pack(fill="x", **inner_pad)
+        self.list_area = ScrollableFrame(step3)
+        self.list_area.pack(fill="both", expand=True, padx=8, pady=(0, 6))
+
+        # やり直し行の中身（下端に確保済みの extra へ詰める）
+        ttk.Label(extra, text="やり直し・中断:", style="Hint.TLabel").pack(side="left")
+        ttk.Label(extra, text="確定しきい値:").pack(side="left", padx=(8, 2))
         self.confirm_var = tk.DoubleVar(value=matching.DEFAULT_CONFIRM_THRESHOLD)
         ttk.Scale(
-            thr, from_=50, to=100, variable=self.confirm_var, length=160,
+            extra, from_=50, to=100, variable=self.confirm_var, length=120,
             command=lambda _v: self._update_thr_labels(),
         ).pack(side="left", padx=4)
-        self.confirm_lbl = ttk.Label(thr, text="")
+        self.confirm_lbl = ttk.Label(extra, text="")
         self.confirm_lbl.pack(side="left")
 
-        ttk.Label(thr, text="　曖昧しきい値:").pack(side="left")
+        ttk.Label(extra, text="曖昧しきい値:").pack(side="left", padx=(12, 2))
         self.ambiguous_var = tk.DoubleVar(value=matching.DEFAULT_AMBIGUOUS_THRESHOLD)
         ttk.Scale(
-            thr, from_=30, to=100, variable=self.ambiguous_var, length=160,
+            extra, from_=30, to=100, variable=self.ambiguous_var, length=120,
             command=lambda _v: self._update_thr_labels(),
         ).pack(side="left", padx=4)
-        self.ambiguous_lbl = ttk.Label(thr, text="")
+        self.ambiguous_lbl = ttk.Label(extra, text="")
         self.ambiguous_lbl.pack(side="left")
 
         self.reclassify_btn = ttk.Button(
-            thr, text="再分類", command=self.reclassify, state="disabled"
+            extra, text="再分類", command=self.reclassify, state="disabled",
+            style="Danger.TButton",
         )
         self.reclassify_btn.pack(side="left", padx=(12, 0))
-        self._update_thr_labels()
 
-        # --- 進捗 ---
-        prog = ttk.Frame(self)
-        prog.pack(fill="x", **pad)
-        self.progress = ttk.Progressbar(prog, mode="determinate", length=300)
-        self.progress.pack(side="left")
-        self.status_lbl = ttk.Label(prog, text="Excel を開いてください。")
-        self.status_lbl.pack(side="left", padx=8)
-
-        # --- 結果一覧 ---
-        self.list_area = ScrollableFrame(self)
-        self.list_area.pack(fill="both", expand=True, padx=6, pady=4)
-
-        # --- 実行ボタン ---
-        action = ttk.Frame(self)
-        action.pack(fill="x", **pad)
-        self.execute_btn = ttk.Button(
-            action, text="振り分け実行（OK）", command=self.execute_move, state="disabled"
-        )
-        self.execute_btn.pack(side="left")
         self.cancel_btn = ttk.Button(
-            action, text="キャンセル", command=self.cancel, state="disabled"
+            extra, text="キャンセル", command=self.cancel, state="disabled",
+            style="Muted.TButton",
         )
-        self.cancel_btn.pack(side="left", padx=6)
-        self.summary_lbl = ttk.Label(action, text="")
-        self.summary_lbl.pack(side="left", padx=8)
+        self.cancel_btn.pack(side="right")
+
+        # スライダー生成後に呼ぶ必要がある。
+        self._update_thr_labels()
 
     def _update_thr_labels(self) -> None:
         self.confirm_lbl.configure(text=f"{self.confirm_var.get():.0f}")
@@ -359,6 +417,12 @@ class SorterApp(tk.Tk):
         )
         if summary.get("cancelled"):
             msg += "\n（途中キャンセルされました）"
+        # どの元ファイルがどのフォルダへ行ったかは台帳にしか残らない
+        # （このツールには undo が無い）ので、保存先を必ず伝える。
+        logged = summary.get("logged", 0)
+        if logged:
+            ledger_name = Path(summary.get("ledger_path", "")).name
+            msg += f"\n\n台帳に {logged} 件を記録しました。\n（{ledger_name}）"
         self.status_lbl.configure(text="振り分けが完了しました。")
         if failed:
             detail = "\n".join(f"- {p}: {e}" for p, e in failed[:20])
@@ -367,9 +431,12 @@ class SorterApp(tk.Tk):
             messagebox.showinfo("完了", msg)
 
     def _set_busy(self, busy: bool) -> None:
-        state = "disabled" if busy else "normal"
-        self.analyze_btn.configure(state=state)
+        self.analyze_btn.configure(state="disabled" if busy else "normal")
         self.execute_btn.configure(
+            state="disabled" if busy or not self.rows else "normal"
+        )
+        # 解析中に再分類されると一覧が作り直されてしまうため、実行中は無効にする。
+        self.reclassify_btn.configure(
             state="disabled" if busy or not self.rows else "normal"
         )
         self.cancel_btn.configure(state="normal" if busy else "disabled")

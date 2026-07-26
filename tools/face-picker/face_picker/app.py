@@ -19,7 +19,7 @@ from . import cascade_loader, collect, journal, master_check, pipeline, rename_o
 from .constants import DEFAULT_ACCEPT_THRESHOLD
 from .models import FolderResult, FolderStatus
 from .thumbnails import ThumbnailCache
-from .widgets import FolderRow, ScrollableFrame
+from .widgets import DANGER_COLOR, MUTED_COLOR, FolderRow, ScrollableFrame
 
 POLL_INTERVAL_MS = 80
 
@@ -70,62 +70,150 @@ class FacePickerApp(tk.Tk):
     # ------------------------------------------------------------------
     # UI 構築
     # ------------------------------------------------------------------
+    def _setup_styles(self) -> None:
+        """名前付き ttk スタイルを用意する（テーマ自体は既定のまま）。
+
+        色は widgets.py の配色定数と揃える。テーマによっては ``configure`` の
+        ``foreground`` が効かないことがあるので ``map`` でも指定しておく。
+        """
+        style = ttk.Style(self)
+        style.configure("Step.TLabelframe.Label", font=("", 10, "bold"))
+        style.configure("Accent.TButton", font=("", 10, "bold"))
+        style.configure("Danger.TButton", foreground=DANGER_COLOR)
+        style.map("Danger.TButton", foreground=[("!disabled", DANGER_COLOR)])
+        style.configure("Muted.TButton", foreground=MUTED_COLOR)
+        style.map("Muted.TButton", foreground=[("!disabled", MUTED_COLOR)])
+        style.configure("Hint.TLabel", foreground=MUTED_COLOR, font=("", 9))
+
     def _build_ui(self) -> None:
+        """押す順に上から ①〜⑤ を並べ、やり直し・中断は最下部にまとめる。"""
+        self._setup_styles()
         pad = {"padx": 6, "pady": 4}
+        inner_pad = {"padx": 8, "pady": 4}
 
-        # --- ツールバー ---
-        toolbar = ttk.Frame(self)
-        toolbar.pack(fill="x", **pad)
+        # --- ① 対象フォルダを選ぶ ---
+        step1 = ttk.Labelframe(
+            self,
+            text=" ① 対象フォルダを選ぶ ― 事業者フォルダが並ぶ親フォルダを指定します ",
+            style="Step.TLabelframe",
+        )
+        step1.pack(fill="x", **pad)
+        row1 = ttk.Frame(step1)
+        row1.pack(fill="x", **inner_pad)
         ttk.Button(
-            toolbar, text="対象フォルダを選ぶ", command=self.choose_folder
+            row1, text="対象フォルダを選ぶ", command=self.choose_folder,
+            style="Accent.TButton",
         ).pack(side="left")
-        self.folder_lbl = ttk.Label(toolbar, text="（未選択）")
+        self.folder_lbl = ttk.Label(row1, text="（未選択）")
         self.folder_lbl.pack(side="left", padx=8)
-
         self.rescan_done_var = tk.BooleanVar(value=False)
         ttk.Checkbutton(
-            toolbar,
+            row1,
             text="処理済みフォルダも再解析する",
             variable=self.rescan_done_var,
-        ).pack(side="left", padx=(12, 0))
+        ).pack(side="right")
 
-        self.crop_var = tk.BooleanVar(value=True)
-        ttk.Checkbutton(
-            toolbar,
-            text="顔を中央にトリミング（縦4cm×横3cm）",
-            variable=self.crop_var,
-        ).pack(side="left", padx=(12, 0))
-
-        self.analyze_btn = ttk.Button(
-            toolbar, text="自動検出を開始", command=self.analyze, state="disabled"
+        # --- ② 自動検出を開始 ---
+        step2 = ttk.Labelframe(
+            self,
+            text=" ② 自動検出を開始 ― 各フォルダから顔写真を1枚ずつ自動で選びます ",
+            style="Step.TLabelframe",
         )
-        self.analyze_btn.pack(side="left", padx=(12, 0))
-
-        # --- しきい値 ---
-        thr = ttk.Frame(self)
-        thr.pack(fill="x", **pad)
-        ttk.Label(thr, text="採用しきい値:").pack(side="left")
+        step2.pack(fill="x", **pad)
+        row2 = ttk.Frame(step2)
+        row2.pack(fill="x", **inner_pad)
+        self.analyze_btn = ttk.Button(
+            row2, text="自動検出を開始", command=self.analyze, state="disabled",
+            style="Accent.TButton",
+        )
+        self.analyze_btn.pack(side="left")
+        ttk.Label(row2, text="採用しきい値:").pack(side="left", padx=(16, 2))
         self.threshold_var = tk.DoubleVar(value=DEFAULT_ACCEPT_THRESHOLD)
         ttk.Scale(
-            thr,
+            row2,
             from_=0.20,
             to=0.80,
             variable=self.threshold_var,
             length=200,
             command=lambda _v: self._update_threshold_label(),
         ).pack(side="left", padx=4)
-        self.threshold_lbl = ttk.Label(thr, text="")
+        self.threshold_lbl = ttk.Label(row2, text="")
         self.threshold_lbl.pack(side="left")
-        self.rejudge_btn = ttk.Button(
-            thr, text="再判定", command=self.rejudge, state="disabled"
-        )
-        self.rejudge_btn.pack(side="left", padx=(12, 0))
         self._update_threshold_label()
 
-        ttk.Label(thr, text="　表示:").pack(side="left", padx=(16, 2))
+        prog = ttk.Frame(step2)
+        prog.pack(fill="x", padx=8, pady=(0, 6))
+        self.progress = ttk.Progressbar(prog, mode="determinate", length=240)
+        self.progress.pack(side="left")
+        self.status_lbl = ttk.Label(prog, text="対象フォルダを選んでください。")
+        self.status_lbl.pack(side="left", padx=8)
+
+        # ④⑤ とやり直し行は先に下端へ確保しておく。後から pack すると、
+        # ウィンドウが小さいときに一覧に押し出されて潰れてしまう。
+        # side="bottom" は後に pack したものが上に来るため、
+        # やり直し行 → 区切り線 → ⑤ → ④ の順で pack すると、
+        # 見た目の並びは ③ → ④ → ⑤ → 区切り線 → やり直し行 になる。
+
+        # --- やり直し・中断（イレギュラー操作） ---
+        extra = ttk.Frame(self)
+        extra.pack(side="bottom", fill="x", **pad)
+        ttk.Separator(self, orient="horizontal").pack(
+            side="bottom", fill="x", padx=6, pady=(6, 0)
+        )
+
+        # --- ⑤ 差込用フォルダにまとめる（④ より先に pack する） ---
+        step5 = ttk.Labelframe(
+            self,
+            text=" ⑤ 差込用フォルダにまとめる ― 差込印刷用に<事業者名>.jpgでコピーします ",
+            style="Step.TLabelframe",
+        )
+        step5.pack(side="bottom", fill="x", **pad)
+        row5 = ttk.Frame(step5)
+        row5.pack(fill="x", **inner_pad)
+        self.collect_btn = ttk.Button(
+            row5,
+            text="差込用フォルダにまとめる",
+            command=self.collect,
+            state="disabled",
+            style="Accent.TButton",
+        )
+        self.collect_btn.pack(side="left")
+
+        # --- ④ リネームを実行 ---
+        step4 = ttk.Labelframe(
+            self,
+            text=" ④ リネームを実行 ― 選んだ写真を「顔写真_(元の名前)」に変更しトリミングします ",
+            style="Step.TLabelframe",
+        )
+        step4.pack(side="bottom", fill="x", **pad)
+        row4 = ttk.Frame(step4)
+        row4.pack(fill="x", **inner_pad)
+        self.commit_btn = ttk.Button(
+            row4, text="リネームを実行", command=self.commit, state="disabled",
+            style="Accent.TButton",
+        )
+        self.commit_btn.pack(side="left")
+        # トリミングは「リネームを実行」の挙動を決めるので隣に置く。
+        self.crop_var = tk.BooleanVar(value=True)
+        ttk.Checkbutton(
+            row4,
+            text="顔を中央にトリミング（縦4cm×横3cm）",
+            variable=self.crop_var,
+        ).pack(side="left", padx=(8, 0))
+
+        # --- ③ 結果を確認・修正する（一覧を含むので唯一の伸縮枠） ---
+        step3 = ttk.Labelframe(
+            self,
+            text=" ③ 結果を確認・修正する ― 選ばれた写真を確認し、違えばクリックで選び直します ",
+            style="Step.TLabelframe",
+        )
+        step3.pack(fill="both", expand=True, **pad)
+        row3 = ttk.Frame(step3)
+        row3.pack(fill="x", **inner_pad)
+        ttk.Label(row3, text="表示:").pack(side="left", padx=(0, 2))
         self.filter_var = tk.StringVar(value=FILTER_ALL)
         filter_combo = ttk.Combobox(
-            thr,
+            row3,
             textvariable=self.filter_var,
             values=[
                 FILTER_ALL,
@@ -139,29 +227,47 @@ class FacePickerApp(tk.Tk):
         )
         filter_combo.pack(side="left")
         filter_combo.bind("<<ComboboxSelected>>", lambda _e: self._render_rows())
+        self.summary_lbl = ttk.Label(row3, text="")
+        self.summary_lbl.pack(side="left", padx=12)
 
-        # --- 比較マスタ（Excel） ---
-        master = ttk.Frame(self)
-        master.pack(fill="x", **pad)
+        # 比較マスタ（Excel）は任意の突き合わせなので、③ の付属として 2 段で置く。
+        master = ttk.Frame(step3)
+        master.pack(fill="x", padx=8, pady=(0, 2))
+        master_top = ttk.Frame(master)
+        master_top.pack(fill="x")
         ttk.Button(
-            master, text="比較マスタExcelを選ぶ", command=self.choose_master
+            master_top, text="比較マスタExcelを選ぶ", command=self.choose_master
         ).pack(side="left")
-        self.master_lbl = ttk.Label(master, text="（未選択）")
+        self.master_lbl = ttk.Label(master_top, text="（未選択）")
         self.master_lbl.pack(side="left", padx=8)
+        self.master_clear_btn = ttk.Button(
+            master_top,
+            text="マスタを外す",
+            command=self.clear_master,
+            state="disabled",
+            style="Muted.TButton",
+        )
+        self.master_clear_btn.pack(side="right")
+
+        master_bottom = ttk.Frame(master)
+        master_bottom.pack(fill="x", pady=(2, 0))
         # シート選択。CSV を選んだときは選択肢が無いので無効のままにする。
-        ttk.Label(master, text="シート:").pack(side="left", padx=(8, 2))
+        ttk.Label(master_bottom, text="シート:").pack(side="left", padx=(0, 2))
         self.master_sheet_var = tk.StringVar()
         self.master_sheet_combo = ttk.Combobox(
-            master, textvariable=self.master_sheet_var, width=16, state="disabled"
+            master_bottom,
+            textvariable=self.master_sheet_var,
+            width=16,
+            state="disabled",
         )
         self.master_sheet_combo.pack(side="left")
         self.master_sheet_combo.bind(
             "<<ComboboxSelected>>", lambda _e: self._on_sheet_changed()
         )
-        ttk.Label(master, text="照合列:").pack(side="left", padx=(8, 2))
+        ttk.Label(master_bottom, text="照合列:").pack(side="left", padx=(12, 2))
         self.master_col_var = tk.StringVar()
         self.master_col_combo = ttk.Combobox(
-            master, textvariable=self.master_col_var, width=22, state="readonly"
+            master_bottom, textvariable=self.master_col_var, width=22, state="readonly"
         )
         self.master_col_combo.pack(side="left")
         self.master_col_combo.bind(
@@ -169,56 +275,45 @@ class FacePickerApp(tk.Tk):
         )
         self.master_header_var = tk.BooleanVar(value=True)
         ttk.Checkbutton(
-            master,
+            master_bottom,
             text="1行目は見出し",
             variable=self.master_header_var,
             command=self._apply_master,
-        ).pack(side="left", padx=(8, 0))
-        self.master_clear_btn = ttk.Button(
-            master, text="マスタを外す", command=self.clear_master, state="disabled"
-        )
-        self.master_clear_btn.pack(side="left", padx=(8, 0))
+        ).pack(side="left", padx=(12, 0))
 
         # マスタ照合の要約（顔写真あり/不足、フォルダ無しの一覧）を出す行。
-        self.master_note_lbl = ttk.Label(self, text="", justify="left", anchor="w")
+        self.master_note_lbl = ttk.Label(step3, text="", justify="left", anchor="w")
         self.master_note_lbl.pack(fill="x", padx=12, pady=(0, 2))
 
-        # --- 進捗 ---
-        prog = ttk.Frame(self)
-        prog.pack(fill="x", **pad)
-        self.progress = ttk.Progressbar(prog, mode="determinate", length=300)
-        self.progress.pack(side="left")
-        self.status_lbl = ttk.Label(prog, text="対象フォルダを選んでください。")
-        self.status_lbl.pack(side="left", padx=8)
+        self.list_area = ScrollableFrame(step3)
+        self.list_area.pack(fill="both", expand=True, padx=8, pady=(0, 6))
 
-        # --- 一覧 ---
-        self.list_area = ScrollableFrame(self)
-        self.list_area.pack(fill="both", expand=True, padx=6, pady=4)
-
-        # --- アクション ---
-        action = ttk.Frame(self)
-        action.pack(fill="x", **pad)
-        self.commit_btn = ttk.Button(
-            action, text="リネームを実行", command=self.commit, state="disabled"
-        )
-        self.commit_btn.pack(side="left")
-        self.cancel_btn = ttk.Button(
-            action, text="キャンセル", command=self.cancel, state="disabled"
-        )
-        self.cancel_btn.pack(side="left", padx=6)
-        self.undo_btn = ttk.Button(
-            action, text="元に戻す", command=self.undo, state="disabled"
-        )
-        self.undo_btn.pack(side="left", padx=(18, 0))
-        self.collect_btn = ttk.Button(
-            action,
-            text="差込用フォルダにまとめる",
-            command=self.collect,
+        # やり直し行の中身（下端に確保済みの extra へ詰める）
+        ttk.Label(extra, text="やり直し・中断:", style="Hint.TLabel").pack(side="left")
+        self.rejudge_btn = ttk.Button(
+            extra,
+            text="再判定",
+            command=self.rejudge,
             state="disabled",
+            style="Muted.TButton",
         )
-        self.collect_btn.pack(side="left", padx=(18, 0))
-        self.summary_lbl = ttk.Label(action, text="")
-        self.summary_lbl.pack(side="left", padx=8)
+        self.rejudge_btn.pack(side="left", padx=(8, 0))
+        self.undo_btn = ttk.Button(
+            extra,
+            text="元に戻す",
+            command=self.undo,
+            state="disabled",
+            style="Danger.TButton",
+        )
+        self.undo_btn.pack(side="left", padx=(8, 0))
+        self.cancel_btn = ttk.Button(
+            extra,
+            text="キャンセル",
+            command=self.cancel,
+            state="disabled",
+            style="Muted.TButton",
+        )
+        self.cancel_btn.pack(side="right")
 
     def _update_threshold_label(self) -> None:
         self.threshold_lbl.configure(text=f"{self.threshold_var.get():.2f}")
@@ -530,20 +625,34 @@ class FacePickerApp(tk.Tk):
             return
 
         plans = rename_ops.plan_renames(self.results)
+
+        # 「要手動」は写真が未選択のままだと黙って除外される（plan_renames）。
+        # 件数を伝えて、取り残しに気付けるようにする。
+        unresolved = pipeline.count_by_status(self.results)[FolderStatus.UNRESOLVED]
+        skip_note = (
+            f"\n⚠「要手動」{unresolved} 件は写真が未選択のためスキップされます。\n"
+            "　（「表示: 要手動のみ」で確認できます）\n"
+            if unresolved
+            else ""
+        )
+
         if not plans:
-            messagebox.showinfo("確認", "リネーム対象がありません。")
+            messagebox.showinfo(
+                "確認", "リネーム対象がありません。" + skip_note
+            )
             return
 
         crop = bool(self.crop_var.get())
         detail = (
-            "「顔写真」にリネームし、顔が中央に来るよう\n"
+            "「顔写真_(元のファイル名)」にリネームし、顔が中央に来るよう\n"
             "縦 4cm × 横 3cm（3:4）にトリミングします。"
             if crop
-            else "「顔写真」にリネームします。"
+            else "「顔写真_(元のファイル名)」にリネームします。"
         )
         if not messagebox.askyesno(
             "確認",
-            f"{len(plans)} 件の写真を\n{detail}\n\n"
+            f"{len(plans)} 件の写真を\n{detail}\n"
+            f"{skip_note}\n"
             "よろしいですか？\n\n"
             "（実行後は「元に戻す」で取り消せます。\n"
             "　トリミング前の写真も元に戻ります）",
@@ -758,6 +867,15 @@ class FacePickerApp(tk.Tk):
             )
         )
 
+    @staticmethod
+    def _ledger_note(summary: dict) -> str:
+        """台帳への記録件数を伝える一文を返す（記録が無ければ空）。"""
+        logged = summary.get("logged", 0)
+        if not logged:
+            return ""
+        name = Path(str(summary.get("ledger_path", ""))).name
+        return f"\n\n台帳に {logged} 件を記録しました。\n（{name}）"
+
     def _show_commit_summary(self, summary: dict) -> None:
         failed = summary.get("failed", [])
         message = f"リネーム完了: {summary['renamed']} 件\n"
@@ -769,6 +887,7 @@ class FacePickerApp(tk.Tk):
         )
         if summary.get("cancelled"):
             message += "\n（途中でキャンセルされました。実行済みの分は元に戻せます）"
+        message += self._ledger_note(summary)
         self.status_lbl.configure(text="リネームが完了しました。")
         self._refresh_undo_button()
         if failed:
@@ -790,6 +909,7 @@ class FacePickerApp(tk.Tk):
             f"スキップ: {result['skipped']} 件\n"
             f"失敗: {len(failed)} 件"
         )
+        message += self._ledger_note(result)
         self.status_lbl.configure(text="取り消しが完了しました。再度解析してください。")
         self._refresh_undo_button()
         if failed:
@@ -808,6 +928,7 @@ class FacePickerApp(tk.Tk):
         )
         if summary.get("cancelled"):
             message += "\n（途中でキャンセルされました。まとめ済みの分は残っています）"
+        message += self._ledger_note(summary)
         self.status_lbl.configure(text="差込用フォルダへのまとめが完了しました。")
         if failed:
             detail = "\n".join(f"- {name}: {err}" for name, err in failed[:20])

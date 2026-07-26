@@ -4,7 +4,7 @@ Haar カスケードは「目の領域が暗く、鼻梁・頬が明るい」と
 反応する。楕円と点で描いた素朴な顔では反応しないことを実測で確認したため、
 ガウシアン分布を重ね合わせて**なだらかな陰影**を作る方式にしている。
 
-このモジュールは tests/ と scripts/generate_sample_data.py の両方から使う。
+このモジュールは tests/ と tools/scripts/generate_sample_data.py の両方から使う。
 """
 
 from __future__ import annotations

@@ -10,7 +10,7 @@ openpyxl>=3.1
 # opencv-python 5.0 以降は Haar カスケードの XML ファイル
 # （haarcascade_frontalface_default.xml 等）がパッケージから削除されており、
 # cv2.data.haarcascades が空になるため顔検出が一切できない。
-# 4.13.0.92 にはカスケード 19 個が同梱されていることを確認済み。
+# 4.13.0.92 にはカスケード XML 17 個が同梱されていることを確認済み。
 # バージョンを上げる場合は、必ず face_picker/cascade_loader.py が
 # カスケードを解決できることを確認すること。
 opencv-python>=4.8,<5

@@ -7,6 +7,9 @@ _プロジェクトナレッジ.md
 # ツールの仮想環境・生成物・動作確認用データ
 tools/face-picker/.venv/
 tools/face-picker/dist_portable/
-tools/face-picker/sample_data/
 tools/store-sorter/.venv/
-tools/store-sorter/sample_data/
+tools/sample_data/
+
+# Python の生成物（tools/scripts など、各ツールの .gitignore が及ばない場所）
+__pycache__/
+*.py[cod]

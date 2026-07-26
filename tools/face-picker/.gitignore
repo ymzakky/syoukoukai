@@ -9,6 +9,3 @@ dist_portable/
 
 # 仮想環境
 .venv/
-
-# 動作確認用サンプルデータ（generate_sample_data.py の出力）
-sample_data/

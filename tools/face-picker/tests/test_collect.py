@@ -10,7 +10,7 @@ import threading
 
 from PIL import Image
 
-from face_picker import collect
+from face_picker import collect, ledger
 from face_picker.constants import COLLECT_DIRNAME
 
 
@@ -26,6 +26,7 @@ def _img(path, color=(200, 200, 200), size=(30, 40)):
 
 
 def test_collect_copies_face_photo_as_business_name(tmp_path):
+    """旧形式「顔写真.jpg」からもまとめられること（後方互換）。"""
     folder = tmp_path / "からあげ専門店コッコ"
     _img(folder / "顔写真.jpg")
 
@@ -37,6 +38,67 @@ def test_collect_copies_face_photo_as_business_name(tmp_path):
     assert dest.exists()
     # 元ファイルは残る（コピーであって移動ではない）
     assert (folder / "顔写真.jpg").exists()
+
+
+def test_collect_finds_new_scheme_source(tmp_path):
+    """現行形式「顔写真_<元の名前>.jpg」を入力として見つけられること。
+
+    ここが動かないとまとめが空振りする。
+    """
+    folder = tmp_path / "からあげ専門店コッコ"
+    _img(folder / "顔写真_からあげ専門店コッコ_02.jpg")
+
+    summary = collect.collect_face_photos(tmp_path)
+
+    assert summary["collected"] == 1
+    # まとめ先の名前は事業者名のまま（差し込み印刷の参照名を変えない）
+    dest = tmp_path / COLLECT_DIRNAME / "からあげ専門店コッコ.jpg"
+    assert dest.exists()
+
+
+def test_collect_writes_ledger(tmp_path):
+    """まとめ先は事業者名だが、元の名前は台帳から追える。"""
+    folder = tmp_path / "からあげ専門店コッコ"
+    _img(folder / "顔写真_からあげ専門店コッコ_02.jpg")
+
+    summary = collect.collect_face_photos(tmp_path)
+    assert summary["logged"] == 1
+
+    row = ledger.read_rows(tmp_path)[0]
+    assert row["event"] == "collect"
+    assert row["folder_name"] == "からあげ専門店コッコ"
+    assert row["source_name"] == "顔写真_からあげ専門店コッコ_02.jpg"
+    assert row["original_name"] == "からあげ専門店コッコ_02"
+    assert row["collect_name"] == "からあげ専門店コッコ.jpg"
+    assert row["result"] == "ok"
+
+
+def test_collect_ledger_records_skipped(tmp_path):
+    """顔写真が無いフォルダも台帳に残る（まとめ漏れの検出用）。"""
+    (tmp_path / "顔写真なし店").mkdir()
+
+    collect.collect_face_photos(tmp_path)
+
+    row = ledger.read_rows(tmp_path)[0]
+    assert row["result"] == "skipped"
+    assert row["folder_name"] == "顔写真なし店"
+
+
+def test_collect_ledger_failure_does_not_fail_collect(tmp_path, monkeypatch):
+    """台帳が書けなくてもまとめ自体は成功として扱う。"""
+
+    def boom(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(ledger, "append_rows", boom)
+
+    folder = tmp_path / "事業者"
+    _img(folder / "顔写真_写真.jpg")
+    summary = collect.collect_face_photos(tmp_path)
+
+    assert summary["collected"] == 1
+    assert (tmp_path / COLLECT_DIRNAME / "事業者.jpg").exists()
+    assert any("台帳の記録に失敗" in e for _, e in summary["failed"])
 
 
 def test_collect_converts_png_to_jpg(tmp_path):

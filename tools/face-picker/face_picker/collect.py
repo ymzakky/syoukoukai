@@ -18,6 +18,11 @@
 3. **再実行できる（冪等）**
    まとめ先に同名があれば上書きする。顔写真を選び直して再度まとめても、
    最新の 1 枚に更新されるだけで重複しない。
+
+4. **出力名は事業者名のまま（元のファイル名を埋め込まない）**
+   差し込み印刷側がこのファイル名を参照しているため、名前を変えると
+   差し込みが壊れる。元のファイル名の追跡は、一つ手前の
+   ``顔写真_<元の名前>.jpg`` と、台帳の ``source_name`` 列で成立している。
 """
 
 from __future__ import annotations
@@ -29,7 +34,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple, Union
 
 from PIL import Image, ImageOps
 
-from . import folder_scanner
+from . import folder_scanner, ledger
 from .constants import COLLECT_DIRNAME, COLLECT_JPEG_QUALITY
 
 PathLike = Union[str, Path]
@@ -123,7 +128,8 @@ def collect_face_photos(
     -------
     dict
         ``{"collected", "skipped", "failed", "total", "cancelled", "dest_dir",
-        "collected_names"}``。``skipped`` は顔写真が無かったフォルダ数、
+        "collected_names", "batch_id", "ledger_path", "logged"}``。
+        ``skipped`` は顔写真が無かったフォルダ数、
         ``failed`` は ``(事業者名, エラーメッセージ)`` のリスト。
     """
     base_path = Path(base)
@@ -134,31 +140,79 @@ def collect_face_photos(
     total = len(targets)
 
     dest_dir = collect_dir(base_path, dest_dirname)
+    batch_id = ledger.new_batch_id()
 
     collected = 0
     skipped = 0
     failed: List[Tuple[str, str]] = []
     collected_names: List[str] = []
     cancelled = False
+    log_rows: List[Dict[str, object]] = []
+    ledger_path = ""
+    logged = 0
 
-    for i, folder in enumerate(targets, start=1):
-        if cancel_event is not None and cancel_event.is_set():
-            cancelled = True
-            break
-        name = folder.name
-        try:
-            src = folder_scanner.existing_target(folder)
-            if src is None:
-                skipped += 1
-            else:
-                dest = dest_dir / target_filename(name)
-                _copy_one(src, dest)
-                collected += 1
-                collected_names.append(name)
-        except Exception as exc:  # noqa: BLE001 - 個々の失敗は握って続行
-            failed.append((name, str(exc)))
-        if progress_cb is not None:
-            progress_cb(i, total, f"{i}/{total} 件をまとめています… （{name}）")
+    try:
+        for i, folder in enumerate(targets, start=1):
+            if cancel_event is not None and cancel_event.is_set():
+                cancelled = True
+                break
+            name = folder.name
+            try:
+                src = folder_scanner.existing_target(folder)
+                if src is None:
+                    skipped += 1
+                    log_rows.append(
+                        ledger.build_row(
+                            batch_id=batch_id,
+                            event=ledger.EVENT_COLLECT,
+                            folder_name=name,
+                            result="skipped",
+                            error="顔写真が見つかりません",
+                        )
+                    )
+                else:
+                    dest = dest_dir / target_filename(name)
+                    _copy_one(src, dest)
+                    collected += 1
+                    collected_names.append(name)
+                    # source_name に元の名前を含む「顔写真_<元の名前>.jpg」が入る。
+                    # まとめ先のファイル名は事業者名なので、原本の追跡はここが担う。
+                    log_rows.append(
+                        ledger.build_row(
+                            batch_id=batch_id,
+                            event=ledger.EVENT_COLLECT,
+                            folder_name=name,
+                            original_name=folder_scanner.original_stem_from_target(src),
+                            source_name=src.name,
+                            collect_name=dest.name,
+                            result="ok",
+                        )
+                    )
+            except Exception as exc:  # noqa: BLE001 - 個々の失敗は握って続行
+                failed.append((name, str(exc)))
+                log_rows.append(
+                    ledger.build_row(
+                        batch_id=batch_id,
+                        event=ledger.EVENT_COLLECT,
+                        folder_name=name,
+                        result="failed",
+                        error=str(exc),
+                    )
+                )
+            if progress_cb is not None:
+                progress_cb(i, total, f"{i}/{total} 件をまとめています… （{name}）")
+    finally:
+        # キャンセル・例外時も、済んだ分は必ず記録する
+        if log_rows:
+            try:
+                written = ledger.append_rows(base_path, log_rows, batch_id=batch_id)
+                ledger_path = str(written)
+                logged = len(log_rows)
+            except Exception as exc:  # noqa: BLE001
+                # 台帳が書けなくてもまとめ自体は成功として扱う
+                failed.append(
+                    (str(ledger.ledger_path(base_path)), f"台帳の記録に失敗: {exc}")
+                )
 
     return {
         "collected": collected,
@@ -168,4 +222,7 @@ def collect_face_photos(
         "cancelled": cancelled,
         "dest_dir": str(dest_dir),
         "collected_names": collected_names,
+        "batch_id": batch_id,
+        "ledger_path": ledger_path,
+        "logged": logged,
     }

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from face_picker import folder_scanner, journal, pipeline, rename_ops
+from face_picker import folder_scanner, journal, ledger, pipeline, rename_ops
 from face_picker.models import FolderStatus
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -49,7 +49,12 @@ def test_full_cycle_detect_rename_undo(tmp_path):
     assert summary["renamed"] == 3
     assert summary["failed"] == []
     for folder in folder_scanner.list_business_folders(tmp_path):
-        assert (folder / "顔写真.jpg").exists()
+        target = folder_scanner.existing_target(folder)
+        assert target is not None
+        # 元のファイル名がリネーム後の名前に残っていること
+        assert (
+            folder_scanner.original_stem_from_target(target) == f"{folder.name}_02"
+        )
 
     # --- 再解析すると処理済みとしてスキップされる（冪等） ---
     again = pipeline.analyze_all(tmp_path)
@@ -60,9 +65,20 @@ def test_full_cycle_detect_rename_undo(tmp_path):
     assert undo["restored"] == 3
     assert undo["failed"] == []
     for folder in folder_scanner.list_business_folders(tmp_path):
-        assert not (folder / "顔写真.jpg").exists()
+        assert folder_scanner.existing_target(folder) is None
         assert (folder / f"{folder.name}_02.jpg").exists()
     assert journal.load_batches(tmp_path) == []
+
+    # --- 履歴は消えても、台帳には元のファイル名が残る ---
+    rows = ledger.read_rows(tmp_path)
+    renamed_rows = [r for r in rows if r["event"] == "rename"]
+    undo_rows = [r for r in rows if r["event"] == "undo"]
+    assert len(renamed_rows) == 3
+    assert len(undo_rows) == 3, "取り消した事実が台帳に残っていない"
+    assert {r["original_name"] for r in undo_rows} == {
+        f"{name}_02.jpg"
+        for name in ["からあげ専門店コッコ", "けんちん汁の会", "たこ焼き山田"]
+    }
 
 
 def test_folder_without_face_stays_unresolved(tmp_path):
@@ -97,4 +113,4 @@ def test_manual_choice_then_rename(tmp_path):
 
     summary = rename_ops.commit_renames([result], tmp_path)
     assert summary["renamed"] == 1
-    assert (folder / "顔写真.jpg").exists()
+    assert (folder / "顔写真_料理_01.jpg").exists()

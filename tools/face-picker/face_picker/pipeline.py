@@ -9,7 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Union
 
-from . import detector, folder_scanner, image_io, scoring
+from . import detector, folder_scanner, image_io, scoring, verify
 from .constants import DEFAULT_ACCEPT_THRESHOLD, CLOSE_CALL_MARGIN
 from .models import Candidate, FolderResult, FolderStatus
 
@@ -93,6 +93,11 @@ def analyze_folder(
         result.chosen = done
         result.auto_chosen = done
         result.note = f"既に「{done.name}」があります。"
+        # 元の名前がフォルダ名と食い違っていれば、その場で気付けるようにする
+        # （前工程の振り分けミスは、ここでしか見つけようがない）
+        warning = verify.check_folder_consistency(folder_path)
+        if warning:
+            result.note = f"{result.note} {warning}"
         return result
 
     result.candidates = [analyze_image(p) for p in images]

@@ -602,7 +602,7 @@
     <h1 class="title">顔写真ピッカー 使い方マニュアル</h1>
     <p class="subtitle">
       事業者ごとのフォルダに混ざっている写真の中から、身分証明書用の顔写真を自動で見つけ出し、
-      <span class="ui">顔写真.jpg</span> という名前に付け替えたうえ、
+      <span class="ui">顔写真_(元のファイル名).jpg</span> という名前に付け替えたうえ、
       <strong>顔が中央に来るよう縦4cm×横3cmにトリミング</strong>するデスクトップアプリの操作手順書です。
       自動で見つからなかった分は、画面のサムネイルから手で選べます。
     </p>
@@ -633,8 +633,10 @@
       <p class="lead">
         <strong>店舗振り分けツールの後工程</strong>にあたるツールです。振り分けが終わった各事業者フォルダには、
         屋台や料理の写真に混じって身分証明書用の顔写真が1枚入っています。このツールは、その1枚を顔検出で自動的に探し出し、
-        <span class="ui">顔写真.jpg</span> にリネームします。自動判定に自信がないフォルダは「要手動」として色分けされ、
+        <span class="ui">顔写真_(元のファイル名).jpg</span> にリネームします。自動判定に自信がないフォルダは「要手動」として色分けされ、
         サムネイルをクリックするだけで正しい写真を指定できます。
+        <strong>元のファイル名を残すのは、振り分けが誤っていた場合（別の店の写真が入っている等）を
+        後から見つけられるようにするため</strong>です。
       </p>
       <p>
         リネームに続けて、その写真を<strong>身分証明書用の縦4cm×横3cmに切り出します</strong>。
@@ -695,7 +697,7 @@
         <table class="spec">
           <tr><th scope="row">対応する拡張子</th><td>jpg / jpeg / png / gif / bmp / webp / tif / tiff（大文字・小文字どちらも可）</td></tr>
           <tr><th scope="row">走査する深さ</th><td>選んだフォルダの直下1階層分（サブフォルダのさらに下は見ません）</td></tr>
-          <tr><th scope="row">リネーム後の名前</th><td><code>顔写真.jpg</code> のように、拡張子は元のまま引き継がれます</td></tr>
+          <tr><th scope="row">リネーム後の名前</th><td><code>顔写真_(元のファイル名).jpg</code>。拡張子は元のまま引き継がれます</td></tr>
         </table>
       </div>
     </section>
@@ -785,7 +787,7 @@
           <p>リネームまで終わったら、画面下部の <span class="ui">差込用フォルダにまとめる</span> ボタンを押します。各事業者の <span class="ui">顔写真</span> が、対象フォルダの中の <span class="ui">差込用顔写真</span> フォルダに <strong>「事業者名.jpg」</strong> という名前でまとめてコピーされます（詳しくは<a href="#collect">差込用フォルダにまとめる</a>）。</p>
           <ul>
             <li>PNG など JPG 以外の写真は、自動的に <strong>JPG に変換</strong>されます</li>
-            <li>元の <span class="ui">顔写真.◯◯</span> はそのまま残ります（コピーなので、元に戻す操作にも影響しません）</li>
+            <li>元の <span class="ui">顔写真_(元のファイル名).◯◯</span> はそのまま残ります（コピーなので、元に戻す操作にも影響しません）</li>
           </ul>
         </li>
       </ol>
@@ -819,7 +821,7 @@
         </div>
         <div class="status-card mute">
           <span><span class="dot"></span><span class="status-name">処理済み（灰）</span></span>
-          <div class="status-desc">そのフォルダに既に <span class="ui">顔写真.◯◯</span> があるため、対象から外されています。リネームもされません。</div>
+          <div class="status-desc">そのフォルダに既に <span class="ui">顔写真_(元のファイル名).◯◯</span> があるため、対象から外されています。リネームもされません。</div>
         </div>
         <div class="status-card bad">
           <span><span class="dot"></span><span class="status-name">画像なし（赤）</span></span>
@@ -864,7 +866,7 @@
         しきい値を何度調整しても、手作業の結果が消えることはありません。
       </div>
       <p>
-        なお、<span class="ui">処理済みフォルダも再解析する</span> にチェックを入れると、既に <span class="ui">顔写真.◯◯</span> があるフォルダも
+        なお、<span class="ui">処理済みフォルダも再解析する</span> にチェックを入れると、既に <span class="ui">顔写真_(元のファイル名).◯◯</span> があるフォルダも
         解析の対象に含まれます（通常はチェック不要です）。
       </p>
     </section>
@@ -913,7 +915,7 @@
       <h2>差込用フォルダにまとめる</h2>
       <p>
         <span class="ui">差込用フォルダにまとめる</span> ボタンを押すと、各事業者フォルダの
-        <span class="ui">顔写真.◯◯</span> を、対象フォルダの中に作られる <span class="ui">差込用顔写真</span>
+        <span class="ui">顔写真_(元のファイル名).◯◯</span> を、対象フォルダの中に作られる <span class="ui">差込用顔写真</span>
         フォルダへ <strong>「事業者名.jpg」</strong>という名前でコピーします。
         Word の差し込み印刷などで、事業者名をたよりに写真を差し込む作業をそのまま行える形に揃えます。
       </p>
@@ -922,7 +924,7 @@
           <tr><th scope="row">まとめ先</th><td>対象フォルダの中の <span class="ui">差込用顔写真</span> フォルダ（無ければ自動で作られます）</td></tr>
           <tr><th scope="row">ファイル名</th><td>フォルダ名（＝事業者名）を使った <strong>「事業者名.jpg」</strong></td></tr>
           <tr><th scope="row">拡張子</th><td>すべて <strong>.jpg</strong> に統一。PNG などは <strong>JPG に変換</strong>します（すでに JPG のものは画質を保つため変換せずそのままコピー）</td></tr>
-          <tr><th scope="row">元の写真</th><td>各フォルダの <span class="ui">顔写真.◯◯</span> は<strong>そのまま残ります</strong>（コピーなので <span class="ui">元に戻す</span> にも影響しません）</td></tr>
+          <tr><th scope="row">元の写真</th><td>各フォルダの <span class="ui">顔写真_(元のファイル名).◯◯</span> は<strong>そのまま残ります</strong>（コピーなので <span class="ui">元に戻す</span> にも影響しません）</td></tr>
         </table>
       </div>
       <ul>
@@ -932,7 +934,7 @@
       </ul>
       <div class="callout important">
         <div class="callout-label">💡 まず「リネームを実行」してからまとめてください</div>
-        まとめる対象は、リネーム後の <span class="ui">顔写真.◯◯</span> です。先にリネーム（必要ならトリミング）まで
+        まとめる対象は、リネーム後の <span class="ui">顔写真_(元のファイル名).◯◯</span> です。先にリネーム（必要ならトリミング）まで
         済ませてから <span class="ui">差込用フォルダにまとめる</span> を押すのがおすすめです。
       </div>
     </section>
@@ -1017,20 +1019,23 @@
       <span class="section-number">結果</span>
       <h2>実行後の結果</h2>
       <p>
-        選択された写真が、それぞれのフォルダの中で <span class="ui">顔写真.◯◯</span> という名前に変わり、
+        選択された写真が、それぞれのフォルダの中で <span class="ui">顔写真_(元のファイル名).◯◯</span> という名前に変わり、
         縦4cm×横3cmに切り出されます。
         <strong>ファイルが別の場所へ移動することはありません。</strong>
       </p>
 
       <pre class="tree">からあげ専門店コッコ/
   からあげ専門店コッコ_01.jpg     ← そのまま
-  <b>顔写真.jpg</b>                    ← 選ばれた写真（4cm×3cmに切り出し済み）
+  <b>顔写真_からあげ専門店コッコ_02.jpg</b>   ← 選ばれた写真（4cm×3cmに切り出し済み）
   _トリミング前/
-    <b>顔写真.jpg</b>                  ← 切り出す前の写真（元に戻すときに使います）</pre>
+    <b>からあげ専門店コッコ_02.jpg</b>       ← 切り出す前の写真（元に戻すときに使います）
+  <b>_顔写真台帳.csv</b>              ← 作業の記録（消さないでください）</pre>
 
       <ul>
-        <li>拡張子は元のまま引き継がれます（<code>_02.png</code> なら <code>顔写真.png</code>）</li>
-        <li>同じフォルダに既に <code>顔写真.jpg</code> がある場合は、<code>顔写真_1.jpg</code> のように連番が付き、<strong>上書きはされません</strong></li>
+        <li>拡張子は元のまま引き継がれます（<code>_02.png</code> なら <code>顔写真_..._02.png</code>）</li>
+        <li><strong>元のファイル名が残る</strong>ので、フォルダ名と見比べれば「別の店の写真が入っていないか」を確認できます</li>
+        <li>元のファイル名がとても長い場合は、途中までを名前に入れます（全体は <code>_顔写真台帳.csv</code> に残ります）</li>
+        <li>以前のバージョンで <code>顔写真.jpg</code> にした写真は、そのまま「処理済み」として扱われます（作り直す必要はありません）</li>
         <li>選ばれていない写真、「処理済み」「画像なし」の行は、そのまま何も変更されません</li>
         <li><code>_トリミング前</code> フォルダは、次に解析するときに事業者フォルダとして扱われることはありません</li>
         <li>1件でも失敗した場合、処理全体は止まらず、完了後にまとめて警告表示されます。
@@ -1093,7 +1098,7 @@
 
       <div class="qa">
         <div class="q">同じフォルダに対して、もう一度実行しても大丈夫ですか</div>
-        <div class="a">問題ありません。既に <span class="ui">顔写真.◯◯</span> があるフォルダは「処理済み（灰）」として自動的に対象から外れるため、二重にリネームされることはありません。</div>
+        <div class="a">問題ありません。既に <span class="ui">顔写真_(元のファイル名).◯◯</span> があるフォルダは「処理済み（灰）」として自動的に対象から外れるため、二重にリネームされることはありません。</div>
       </div>
     </section>
 
@@ -1110,7 +1115,7 @@
         <dt>変更済み</dt>
         <dd>自動判定とは違う写真を、自分でクリックして選び直した行に付く表示。<span class="ui">再判定</span> を押しても上書きされない。</dd>
         <dt>処理済み</dt>
-        <dd>そのフォルダに既に <span class="ui">顔写真.◯◯</span> があり、作業が完了しているとみなされる状態。リネームの対象外。</dd>
+        <dd>そのフォルダに既に <span class="ui">顔写真_(元のファイル名).◯◯</span> があり、作業が完了しているとみなされる状態。リネームの対象外。</dd>
       </dl>
     </section>
 

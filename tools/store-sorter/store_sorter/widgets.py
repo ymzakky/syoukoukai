@@ -26,6 +26,10 @@ STATUS_ACCENT: Dict[Status, str] = {
 
 THUMB_SIZE = (96, 96)
 
+# 「やり直し・中断」など、主要操作より控えめに見せたい部品の色。
+DANGER_COLOR = "#c5221f"  # 破壊的なやり直し
+MUTED_COLOR = "#5f6368"  # 再分類・キャンセル・補足ラベル
+
 
 class ScrollableFrame(ttk.Frame):
     """縦スクロール可能な内部フレームを持つコンテナ。"""

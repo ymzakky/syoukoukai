@@ -37,6 +37,10 @@ UNSELECTED_COLOR = "#cccccc"
 # マスタ照合で顔写真が不足している行を強調する色（赤系）。
 MASTER_MISSING_COLOR = "#c5221f"
 
+# 「やり直し・中断」など、主要操作より控えめに見せたい部品の色。
+DANGER_COLOR = "#c5221f"  # 元に戻す（取り消し）
+MUTED_COLOR = "#5f6368"  # 再判定・キャンセル・補足ラベル
+
 
 class ScrollableFrame(ttk.Frame):
     """縦スクロール可能な内部フレームを持つコンテナ。"""
